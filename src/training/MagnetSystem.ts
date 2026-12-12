@@ -1,75 +1,410 @@
-import { Vec3 } from 'cannon-es';
+import { Body, RaycastResult, Vec3 } from 'cannon-es';
 import type { ArenaManager } from './ArenaManager.ts';
 import type { CollisionSystem } from './CollisionSystem.ts';
-import { config } from './GameConfig.ts';
+import { attacks, config } from './GameConfig.ts';
 import type { MetalObject } from './MetalObject.ts';
-import type { PlayerController,Command } from './PlayerController.ts';
+import type { PlayerController, Command } from './PlayerController.ts';
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
 export class MagnetSystem {
-  held:MetalObject[]=[];energy=config.energy;cooldown=0;grace=0;delay=0;pulling=false;
-  lastWarning=-2;nextScan=0;
-  get mass(){return this.held.reduce((sum,m)=>sum+m.mass,0);}
-  release(){
-    for(const m of this.held){m.state='idle';m.slot=-1;m.body.collisionFilterMask=-1;}
-    this.held=[];this.grace=0;
+  held: MetalObject[] = [];
+  energy = config.energy;
+  cooldown = 0;
+  grace = 0;
+  delay = 0;
+  pulling = false;
+  pullMode = 0;
+  attack = 4;
+  chargeTime = 0;
+  heavyTime = 0;
+  chargingHeavy = false;
+  rapid = false;
+  heat = 0;
+  lock = 0;
+  lastWarning = -2;
+  nextScan = 0;
+  ray = new RaycastResult();
+  get mass() {
+    return this.held.reduce((sum, m) => sum + m.mass, 0);
   }
-  update(input:Command,p:PlayerController,a:ArenaManager,fx:CollisionSystem,dt:number){
-    this.cooldown=Math.max(0,this.cooldown-dt);this.delay=Math.max(0,this.delay-dt);this.pulling=false;
-    const origin=p.body.position,time=fx.time;
-    for(const m of a.metals)if(m.state==='launched'&&time>=m.safeUntil){
-      m.state='idle';m.lastAttacker=null;m.body.collisionFilterMask=-1;
+  get boost() {
+    return this.chargeTime < config.chargeStart
+      ? 0
+      : clamp(this.chargeTime / config.chargeMax);
+  }
+  get limit() {
+    return config.maxMass + (config.chargedMass - config.maxMass) * this.boost;
+  }
+  get capacity() {
+    return (
+      config.capacity + (config.chargedCapacity - config.capacity) * this.boost
+    );
+  }
+  get range() {
+    return config.range + (config.chargedRange - config.range) * this.boost;
+  }
+  get charge() {
+    return Math.max(this.heavyTime, this.chargeTime) / config.chargeMax;
+  }
+  cancel() {
+    this.chargeTime = 0;
+    this.heavyTime = 0;
+    this.chargingHeavy = false;
+    this.rapid = false;
+    this.pulling = false;
+  }
+  release(time: number) {
+    for (const m of this.held) {
+      m.state = 'RECOVERING';
+      m.safeUntil = time + 0.15;
+      m.slot = -1;
+      m.body.collisionFilterMask = -1;
     }
-    if(input.repel&&this.cooldown===0){
-      if(this.energy>=config.repelCost){
-        const shots=this.held.length?[...this.held]:a.metals.filter(m=>{
-          const delta=m.body.position.vsub(origin),dist=delta.length();
-          return m.magnetic&&m.mass<=config.maxMass&&m.state==='idle'&&dist<6&&delta.x*p.facing.x+delta.z*p.facing.z>.6*dist;
-        });
-        this.release();
-        for(const m of shots){
-          const b=m.body,dx=input.aim.x-b.position.x,dz=input.aim.z-b.position.z,len=Math.hypot(dx,dz);
-          const speed=config.maxShot-(config.maxShot-config.minShot)*Math.min(1,Math.sqrt(m.mass/config.maxMass));
-          const velocity=new Vec3((len>.2?dx/len:p.facing.x)*speed,Math.min(4,1.4+len*.1),(len>.2?dz/len:p.facing.z)*speed);
-          b.wakeUp();b.collisionFilterMask=~2;b.applyImpulse(velocity.vsub(b.velocity).scale(m.mass),new Vec3(0,.04,0));
-          m.state='launched';m.safeUntil=time+1.25;m.lastAttacker='player';
-        }
-        this.energy-=config.repelCost;this.cooldown=config.cooldown;this.delay=config.regenDelay;
-        fx.events.push({type:'shot',x:origin.x,y:1,z:origin.z,mass:shots.reduce((s,m)=>s+m.mass,0)});
-      }else this.warn(p,fx);
-      return;
+    this.held = [];
+    this.grace = 0;
+  }
+  spend(cost: number, heat: number) {
+    if (this.energy + 1e-9 < cost) return false;
+    this.energy = Math.max(0, this.energy - cost);
+    this.heat = Math.min(config.heatMax, this.heat + heat);
+    this.delay = config.regenDelay;
+    return true;
+  }
+  blocked(m: MetalObject, p: PlayerController, a: ArenaManager) {
+    this.ray.reset();
+    const from = p.body.position.vadd(new Vec3(0, 0.35, 0));
+    return a.physics.world.raycastClosest(
+      from,
+      m.body.position,
+      { collisionFilterMask: 4, skipBackfaces: true },
+      this.ray
+    );
+  }
+  reason(m: MetalObject, p: PlayerController, a: ArenaManager) {
+    if (!m.magnetic) return '비금속';
+    if (this.held.includes(m)) return '제어 중';
+    if (this.lock > 0) return '과부하';
+    if (m.mass > this.limit) return '출력 부족';
+    if (!['SLEEPING', 'IDLE'].includes(m.state)) return '재포획 대기';
+    if (m.body.position.distanceTo(p.body.position) > this.range)
+      return '범위 밖';
+    if (this.held.length >= config.slots || this.mass + m.mass > this.capacity)
+      return '용량 부족';
+    if (this.blocked(m, p, a)) return '장애물';
+    return '포획 가능';
+  }
+  collect(input: Command, p: PlayerController, a: ArenaManager) {
+    const origin = p.body.position;
+    const candidates = a.metals.filter(
+      (m) =>
+        m.magnetic &&
+        (m.state === 'IDLE' || m.state === 'SLEEPING') &&
+        m.mass <= this.limit &&
+        m.body.position.distanceSquared(origin) <= this.range ** 2
+    );
+    const rank = (m: MetalObject) => {
+      const v = m.body.position.vsub(origin),
+        length = v.length();
+      return (
+        length +
+        0.018 * m.mass -
+        (1.8 * (v.x * p.facing.x + v.z * p.facing.z)) / Math.max(0.1, length)
+      );
+    };
+    candidates.sort((l, r) => rank(l) - rank(r));
+    for (const m of candidates) {
+      if (this.held.length >= config.slots) break;
+      if (this.pullMode === 1 && m.id !== input.selected) continue;
+      if (this.mass + m.mass > this.capacity || this.blocked(m, p, a)) continue;
+      const occupied = new Set(this.held.map((x) => x.slot));
+      let slot = 0;
+      while (occupied.has(slot)) slot++;
+      m.slot = slot;
+      m.state = 'ATTRACTING';
+      m.lastAttacker = null;
+      m.power = 1;
+      m.depth = 0;
+      m.body.collisionFilterMask = ~2;
+      m.body.wakeUp();
+      this.held.push(m);
     }
-    if(input.pull&&this.energy>=config.pullCost*dt){
-      this.energy-=config.pullCost*dt;this.delay=config.regenDelay;this.grace=config.grace;this.pulling=true;
-      if(time>=this.nextScan){
-        this.nextScan=time+.09;
-        const candidates=a.metals.filter(m=>m.magnetic&&m.state==='idle'&&m.mass<=config.maxMass&&m.body.position.distanceTo(origin)<=config.range)
-          .sort((l,r)=>l.body.position.distanceSquared(origin)-r.body.position.distanceSquared(origin));
-        for(const m of candidates){
-          if(this.held.length>=config.slots)break;
-          if(this.mass+m.mass>config.capacity)continue;
-          m.slot=this.held.length;m.state='held';m.body.collisionFilterMask=~2;m.body.wakeUp();this.held.push(m);
-        }
-      }
-    }else if(input.pull){this.release();this.warn(p,fx);}
-    else{
-      this.grace=Math.max(0,this.grace-dt);
-      if(this.grace===0)this.release();
-      if(this.delay===0)this.energy=Math.min(config.energy,this.energy+config.regen*dt);
-    }
-    for(const m of this.held){
-      const angle=m.slot*Math.PI*2/config.slots,radius=2.65;
-      const goal=new Vec3(origin.x+Math.sin(angle)*radius,origin.y+1,origin.z+Math.cos(angle)*radius);
-      const stiffness=config.spring/Math.sqrt(m.mass);
-      const accel=goal.vsub(m.body.position).scale(stiffness);
-      accel.vsub(m.body.velocity.vsub(p.body.velocity).scale(2*Math.sqrt(stiffness)),accel);
-      accel.y-=config.gravity;
-      const force=accel.scale(m.mass),size=force.length();
-      if(size>config.maxForce)force.scale(config.maxForce/size,force);
+  }
+  hover(p: PlayerController) {
+    const origin = p.body.position,
+      yaw = Math.atan2(p.facing.x, p.facing.z);
+    const load = 1 - 0.14 * Math.min(1, this.mass / this.capacity);
+    for (const m of this.held) {
+      const angle = yaw + (m.slot * Math.PI * 2) / config.slots,
+        r = 2.05 + Math.min(2.4, 0.22 * Math.sqrt(m.mass));
+      const goal = new Vec3(
+        origin.x + Math.sin(angle) * r,
+        origin.y + 1 + 0.04 * Math.sqrt(m.mass),
+        origin.z + Math.cos(angle) * r
+      );
+      const delta = goal.vsub(m.body.position),
+        k =
+          (config.spring * load * (1 + 0.8 * this.boost)) /
+          Math.sqrt(Math.max(1, m.mass));
+      if (delta.length() < 0.8) m.state = 'HELD';
+      const accel = delta.scale(k);
+      accel.vsub(
+        m.body.velocity.vsub(p.body.velocity).scale(2 * Math.sqrt(k)),
+        accel
+      );
+      accel.y -= config.gravity;
+      const force = accel.scale(m.mass),
+        max = config.maxForce * (1 + 0.8 * this.boost);
+      if (force.length() > max) force.scale(max / force.length(), force);
       m.body.applyForce(force);
     }
   }
-  warn(p:PlayerController,fx:CollisionSystem){
-    if(fx.time-this.lastWarning<.6)return;
-    this.lastWarning=fx.time;const {x,y,z}=p.body.position;fx.events.push({type:'empty',x,y,z});
+  ammunition() {
+    const list = [...this.held];
+    if (this.attack === 3)
+      return list.sort((a, b) => b.mass - a.mass).slice(0, 1);
+    if (this.attack === 1 || this.attack === 2)
+      list.sort((a, b) => a.mass - b.mass);
+    if (this.attack === 2) return list.slice(0, 5);
+    return this.attack === 4 ? list : list.slice(0, 1);
+  }
+  velocity(
+    m: MetalObject,
+    aim: { x: number; z: number },
+    angle: number,
+    charge: number
+  ) {
+    const b = m.body,
+      dx = aim.x - b.position.x,
+      dz = aim.z - b.position.z,
+      dist = Math.hypot(dx, dz);
+    const yaw = Math.atan2(dx, dz) + angle;
+    const base =
+      config.maxShot -
+      (config.maxShot - config.minShot) *
+        Math.min(1, Math.sqrt(m.mass / config.maxMass));
+    const speed = Math.min(
+      config.topSpeed - 1,
+      base * (this.attack === 3 ? 1 + (config.maxOutput - 1) * charge : 1)
+    );
+    const flight = Math.min(1.15, dist / speed);
+    const vy = Math.min(
+      8,
+      Math.max(
+        0.4,
+        (1 - b.position.y) / Math.max(0.12, flight) -
+          (config.gravity * flight) / 2
+      )
+    );
+    return new Vec3(Math.sin(yaw) * speed, vy, Math.cos(yaw) * speed);
+  }
+  fire(
+    input: Command,
+    p: PlayerController,
+    a: ArenaManager,
+    fx: CollisionSystem,
+    charge = 0
+  ) {
+    const fallback = this.held.length === 0,
+      mode = attacks[this.attack];
+    const shots = fallback
+      ? a.metals.filter((m) => {
+          const d = m.body.position.vsub(p.body.position),
+            len = d.length();
+          return (
+            m.magnetic &&
+            m.mass <= config.maxMass &&
+            (m.state === 'IDLE' || m.state === 'SLEEPING') &&
+            len < 6 &&
+            d.x * p.facing.x + d.z * p.facing.z > 0.6 * len &&
+            !this.blocked(m, p, a)
+          );
+        })
+      : this.ammunition();
+    const cost = fallback
+      ? config.repelCost
+      : mode.cost * (this.attack === 3 ? 1 + 0.2 * charge : 1);
+    if (!this.spend(cost, fallback ? 8 : mode.heat)) {
+      this.warn(p, fx);
+      this.rapid = false;
+      return;
+    }
+    this.cooldown = fallback ? config.cooldown : mode.cd;
+    this.held = this.held.filter((m) => !shots.includes(m));
+    shots.forEach((m, i) => {
+      const fraction = shots.length > 1 ? i / (shots.length - 1) - 0.5 : 0;
+      const angle = fallback
+        ? 0
+        : this.attack === 2
+          ? (fraction * config.spread * Math.PI) / 180
+          : this.attack === 4
+            ? fraction * 0.045
+            : 0;
+      const b = m.body;
+      const destination = fallback
+        ? { x: b.position.x + p.facing.x * 6, z: b.position.z + p.facing.z * 6 }
+        : input.aim;
+      const v = this.velocity(m, destination, angle, charge);
+      b.wakeUp();
+      b.collisionFilterMask = -1;
+      b.applyImpulse(v.vsub(b.velocity).scale(m.mass), new Vec3(0, 0.024, 0));
+      m.state = 'LAUNCHED';
+      m.slot = -1;
+      m.safeUntil = fx.time + config.recovery;
+      m.creditUntil = fx.time + 2.5;
+      m.lastAttacker = 'player';
+      m.depth = 0;
+      m.power = fallback ? 1 : mode.factor * (1 + charge * 0.55);
+    });
+    const { x, y, z } = p.body.position;
+    fx.events.push({
+      type: 'shot',
+      x,
+      y,
+      z,
+      mass: shots.reduce((s, m) => s + m.mass, 0),
+      strength: 1 + charge,
+    });
+  }
+  update(
+    input: Command,
+    p: PlayerController,
+    a: ArenaManager,
+    fx: CollisionSystem,
+    dt: number
+  ) {
+    const time = fx.time;
+    for (const m of a.metals) {
+      if (m.lastAttacker && time >= m.creditUntil) {
+        m.lastAttacker = null;
+        m.power = 1;
+        m.depth = 0;
+      }
+      if (m.slot >= 0) continue;
+      if (m.state === 'IMPACTED' && time >= m.impactUntil)
+        m.state = 'RECOVERING';
+      if (
+        (m.state === 'LAUNCHED' || m.state === 'RECOVERING') &&
+        time >= m.safeUntil
+      )
+        m.state = 'IDLE';
+      if (m.state === 'IDLE' || m.state === 'SLEEPING')
+        m.state = m.body.sleepState === Body.SLEEPING ? 'SLEEPING' : 'IDLE';
+    }
+    this.cooldown = Math.max(0, this.cooldown - dt);
+    this.delay = Math.max(0, this.delay - dt);
+    this.pulling = false;
+    if (input.cycle) {
+      this.pullMode = (this.pullMode + 1) % 3;
+      this.chargeTime = 0;
+      this.nextScan = 0;
+    }
+    if (
+      input.attack !== undefined &&
+      attacks[input.attack] &&
+      this.attack !== input.attack
+    ) {
+      this.attack = input.attack;
+      this.heavyTime = 0;
+      this.chargingHeavy = false;
+      this.rapid = false;
+    }
+    if (this.lock > 0) {
+      this.lock = Math.max(0, this.lock - dt);
+      this.heat = Math.max(0, this.heat - 32 * dt);
+      this.recover(dt);
+      return;
+    }
+    const before = this.energy;
+    if (
+      input.pull &&
+      this.pullMode !== 2 &&
+      (this.mass > config.capacity ||
+        this.held.some((m) => m.mass > config.maxMass))
+    )
+      this.release(time);
+    if (input.repel && this.attack === 1) this.rapid = true;
+    if (
+      this.attack === 3 &&
+      input.repel &&
+      this.cooldown === 0 &&
+      this.held.length
+    ) {
+      this.chargingHeavy = this.energy >= attacks[3].cost;
+      if (!this.chargingHeavy) this.warn(p, fx);
+    }
+    const wasHeavy = this.chargingHeavy;
+    if (wasHeavy) {
+      this.heavyTime = Math.min(config.chargeMax, this.heavyTime + dt);
+      if (
+        this.energy <
+        attacks[3].cost * (1 + (0.2 * this.heavyTime) / config.chargeMax)
+      ) {
+        this.cancel();
+        this.release(time);
+        this.warn(p, fx);
+      } else if (input.released) {
+        if (this.heavyTime >= config.chargeStart)
+          this.fire(input, p, a, fx, this.heavyTime / config.chargeMax);
+        this.chargingHeavy = false;
+        this.heavyTime = 0;
+      }
+    } else if (
+      this.cooldown === 0 &&
+      (this.attack !== 3 || !this.held.length) &&
+      (input.repel || (this.rapid && input.right && this.held.length))
+    ) {
+      this.fire(input, p, a, fx);
+    }
+    if (input.released || !this.held.length) this.rapid = false;
+    if (!input.pull) this.chargeTime = 0;
+    if (input.pull && !wasHeavy && !input.repel && before === this.energy) {
+      if (this.pullMode === 2)
+        this.chargeTime = Math.min(config.chargeMax, this.chargeTime + dt);
+      const cost =
+        config.pullCost * (this.pullMode === 2 ? 1.4 + this.boost : 1);
+      if (
+        this.spend(
+          cost * dt,
+          (this.pullMode === 2 ? config.massHeat : config.pullHeat) * dt
+        )
+      ) {
+        this.grace = config.grace;
+        this.pulling = true;
+        if (time >= this.nextScan) {
+          this.collect(input, p, a);
+          this.nextScan = time + 0.09;
+        }
+      } else {
+        this.release(time);
+        this.cancel();
+        this.warn(p, fx);
+      }
+    } else if (this.held.length) {
+      if (!wasHeavy) this.grace = Math.max(0, this.grace - dt);
+      if (!this.grace || !this.spend(config.graceCost * dt, 0))
+        this.release(time);
+    }
+    if (this.energy === before && !input.pull && !wasHeavy) {
+      this.recover(dt);
+      this.heat = Math.max(0, this.heat - config.heatCool * dt);
+    }
+    if (this.heat >= config.heatMax) {
+      this.lock = config.heatLock;
+      this.release(time);
+      this.cancel();
+      const { x, y, z } = p.body.position;
+      fx.events.push({ type: 'overheat', x, y, z });
+      return;
+    }
+    this.hover(p);
+  }
+  recover(dt: number) {
+    if (!this.delay)
+      this.energy = Math.min(config.energy, this.energy + config.regen * dt);
+  }
+  warn(p: PlayerController, fx: CollisionSystem) {
+    if (fx.time - this.lastWarning < 0.6) return;
+    this.lastWarning = fx.time;
+    const { x, y, z } = p.body.position;
+    fx.events.push({ type: 'empty', x, y, z });
   }
 }
-

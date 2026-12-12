@@ -1,34 +1,113 @@
-import type { Body,ContactEquation } from 'cannon-es';
-import type { ArenaManager,Target } from './ArenaManager.ts';
+import type { Body, ContactEquation } from 'cannon-es';
+import type { ArenaManager, Target } from './ArenaManager.ts';
 import { config } from './GameConfig.ts';
 import type { MetalObject } from './MetalObject.ts';
-export interface Cue {type:'pull'|'shot'|'impact'|'hit'|'empty';x:number;y:number;z:number;amount?:number;mass?:number}
+export interface Cue {
+  type: 'pull' | 'shot' | 'impact' | 'hit' | 'empty' | 'overheat';
+  x: number;
+  y: number;
+  z: number;
+  amount?: number;
+  mass?: number;
+  strength?: number;
+}
 export class CollisionSystem {
-  score=0;time=0;events:Cue[]=[]; last=new Map<string,number>();
-  constructor(arena:ArenaManager){
-    const byBody=new Map(arena.metals.map(m=>[m.body,m]));
-    const targets=new Map(arena.targets.map(t=>[t.body,t]));
-    for(const m of arena.metals)m.body.addEventListener('collide',(e:{body:Body;contact:ContactEquation})=>{
-      const speed=Math.abs(e.contact.getImpactVelocityAlongNormal());
-      if(speed<config.impactThreshold)return;
-      const target=targets.get(e.body);
-      if(target&&m.magnetic)this.hit(m,target,speed);
-      else if(!byBody.has(e.body)||m.id<byBody.get(e.body)!.id){
-        const p=m.body.position;
-        if(this.events.length<24)this.events.push({type:'impact',x:p.x,y:p.y,z:p.z,mass:m.mass});
-      }
-    });
+  score = 0;
+  time = 0;
+  events: Cue[] = [];
+  last = new Map<string, number>();
+  stats = { last: 0, total: 0, peak: 0, hits: 0, chains: 0 };
+  constructor(arena: ArenaManager) {
+    const metals = new Map(arena.metals.map((m) => [m.body, m]));
+    const targets = new Map(arena.targets.map((t) => [t.body, t]));
+    for (const m of arena.metals)
+      m.body.addEventListener(
+        'collide',
+        (e: { body: Body; contact: ContactEquation }) => {
+          const speed = Math.abs(e.contact.getImpactVelocityAlongNormal());
+          if (speed < config.impactThreshold) return;
+          const target = targets.get(e.body),
+            other = metals.get(e.body);
+          if (other && m.id > other.id) return;
+          if (other) {
+            const active = [m, other]
+              .filter((x) => x.lastAttacker && x.creditUntil > this.time)
+              .sort((a, b) => a.depth - b.depth);
+            const source = active[0],
+              dest = source === m ? other : m;
+            if (
+              source &&
+              dest.magnetic &&
+              dest.slot < 0 &&
+              source.depth < 3 &&
+              (!dest.lastAttacker || dest.depth > source.depth + 1)
+            ) {
+              dest.depth = source.depth + 1;
+              dest.power = source.power;
+              dest.lastAttacker = 'player';
+              dest.creditUntil = source.creditUntil;
+              dest.safeUntil = this.time + config.recovery;
+              dest.state = 'IMPACTED';
+              dest.impactUntil = this.time + 0.09;
+              this.stats.chains++;
+            }
+          }
+          for (const item of other ? [m, other] : [m])
+            if (item.state === 'LAUNCHED') {
+              item.state = 'IMPACTED';
+              item.impactUntil = this.time + 0.09;
+            }
+          if (target && m.magnetic) this.hit(m, target, speed);
+          else if (this.events.length < 24) {
+            const p = m.body.position;
+            this.events.push({
+              type: 'impact',
+              x: p.x,
+              y: p.y,
+              z: p.z,
+              mass: m.mass,
+            });
+          }
+        }
+      );
   }
-  hit(m:MetalObject,t:Target,speed:number){
-    const key=m.id+'-'+t.body.id;
-    if(t.hp<=0||this.time-(this.last.get(key)??-10)<.28)return;
-    this.last.set(key,this.time);
-    const damage=Math.min(t.hp,Math.max(1,Math.round(Math.sqrt(m.mass)*speed*config.damage*m.spec.damage/t.armor)));
-    t.hp-=damage;
-    if(m.lastAttacker==='player')this.score+=damage+(t.hp===0?100:0);
-    const p=t.body.position;
-    this.events.push({type:'hit',x:p.x,y:2,z:p.z,amount:damage,mass:m.mass});
-    if(t.hp===0)t.body.collisionFilterMask=0;
+  hit(m: MetalObject, t: Target, speed: number) {
+    const key = m.id + '-' + t.body.id;
+    if (t.hp <= 0 || this.time - (this.last.get(key) ?? -10) < 0.28) return;
+    this.last.set(key, this.time);
+    const credited = m.lastAttacker && m.creditUntil > this.time;
+    const gain = credited ? m.power * Math.pow(0.72, m.depth) : 1;
+    const damage = Math.min(
+      t.hp,
+      180,
+      Math.max(
+        1,
+        Math.round(
+          (Math.sqrt(m.mass) * speed * config.damage * m.spec.damage * gain) /
+            t.armor
+        )
+      )
+    );
+    t.hp -= damage;
+    if (credited) {
+      this.score += damage + (t.hp === 0 ? 100 : 0);
+      this.stats.last = damage;
+      this.stats.total += damage;
+      this.stats.peak = Math.max(damage, this.stats.peak);
+      this.stats.hits++;
+    }
+    t.kick.copy(m.body.velocity);
+    t.kick.y = 0;
+    t.kick.scale(Math.min(0.4, m.mass / 180) / t.armor, t.kick);
+    const p = t.body.position;
+    this.events.push({
+      type: 'hit',
+      x: p.x,
+      y: 2,
+      z: p.z,
+      amount: damage,
+      mass: m.mass,
+    });
+    if (t.hp === 0) t.body.collisionFilterMask = 0;
   }
 }
-
