@@ -91,3 +91,4 @@ h1 em{color:var(--mint);font-style:normal}
 @media(max-width:500px){.brand{font-size:12px;gap:5px}.brand small,.topbar kbd,.score small{display:none}.sigil{width:26px;height:26px}.topbar nav{gap:3px}.chip{padding:6px;font-size:10px}.guide{grid-template-columns:1fr 1fr}.guide div:last-child{grid-column:1/-1}.wave-status{left:55%}.metrics{top:63px}.score{top:63px}.score strong{font-size:16px}.wave-status strong{font-size:22px}.controls{bottom:5px}.controls>div{font-size:8px}.controls kbd{font-size:8px}}
 @media(max-height:620px){#overlay{padding-top:55px}.sheet{padding-top:14px;padding-bottom:10px}.sheet-foot{margin-top:11px}.description{margin:8px 0 11px}.guide{margin-bottom:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+.training-link{display:inline-flex;align-items:center;text-decoration:none}

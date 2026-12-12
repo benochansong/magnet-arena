@@ -4,6 +4,7 @@ import { Simulation } from './simulation.js';
 import { Sounds } from './audio.js';
 import { Controls } from './input.js';
 import { C, UPGRADES, WAVES } from './settings.js';
+export function startCampaign(){
 const $=id=>document.getElementById(id);
 const canvas=$('arena'),root=document.body,overlay=$('overlay'),primary=$('primary'),secondary=$('secondary');
 const load=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('magnet-arena:'+key))??fallback;}catch{return fallback;}};
@@ -58,6 +59,7 @@ function paintState(){
   overlay.hidden=state==='combat';$('guide').hidden=state!=='menu';$('upgrade-list').hidden=state!=='upgrade';
   primary.hidden=state==='upgrade'||state==='unavailable';secondary.hidden=state!=='pause';
   $('sheet').dataset.state=state;
+  $('training-link').hidden=state!=='menu';
   set('record','최고 기록 '+best.toLocaleString('ko-KR')+'점');
   if(state==='combat')return;
   controls.clear();acc=0;
@@ -162,3 +164,4 @@ try{
   if(test)window.__arenaQA={get sim(){return sim;},state:()=>({...sim.snapshot(),paused,best}),screen:(x,z,y)=>view.project(x,z,y),renderStats:()=>({...view.renderer.info.render})};
   requestAnimationFrame(frame);
 }catch(err){console.error('MAGNET ARENA: '+err.message);paintState();}
+}

@@ -37,3 +37,9 @@ npm run test:e2e
 - 라이브러리: Three.js, cannon-es, Vite. 외부 이미지·폰트·음원·API 호출은 없습니다.
 - [게임 기획 및 단계별 Codex 작업 지시](docs/GAME-DESIGN.md)
 - [테스트 보고서](docs/VERIFICATION.md) · [타사 라이선스 고지](THIRD-PARTY-NOTICES.txt)
+
+## 자기장 시험장
+
+메인 메뉴의 **자기장 시험장**을 누르거나 개발 서버 주소 뒤에 `?mode=training`을 붙이세요. WASD로 이동하고 좌클릭을 유지해 금속을 모은 뒤 표적을 조준해 우클릭으로 발사합니다. Esc 메뉴에서 시험장 초기화, 음량, 음소거, FPS 표시를 조절합니다. 단일 HTML에서도 두 모드를 모두 실행할 수 있습니다. 소스 테스트는 Node.js 24에서 검증했습니다.
+
+[시험장 설계](GAME_DESIGN.md) · [개발 계획](DEVELOPMENT_ROADMAP.md) · [개발 기록](DEVELOPMENT_LOG.md)
