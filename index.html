@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a1418">
+<meta name="description" content="끌어당기고, 막고, 쏘아라. 3D 자기장 물리 액션 아레나.">
+<title>MAGNET ARENA | 자력의 지배자</title>
+</head>
+<body>
+<main id="game" aria-label="MAGNET ARENA">
+<canvas id="arena" aria-label="3D 전투 경기장"></canvas>
+<div class="vignette"></div>
+<div id="hurt-fx" aria-hidden="true"></div>
+<header class="topbar">
+  <div class="brand"><span class="sigil">◈</span><div>MAGNET ARENA<small>자력의 지배자</small></div></div>
+  <div class="mode"><i></i> FOUNDRY <span> / </span> 01</div>
+  <nav aria-label="게임 설정"><button id="mute" class="chip" aria-pressed="false">소리 켜짐</button><button id="motion" class="chip" aria-pressed="false">효과 보통</button><button id="pause" class="chip" hidden>일시정지 <kbd>ESC</kbd></button></nav>
+</header>
+<section id="hud" aria-label="전투 상태" hidden>
+  <div class="metrics">
+    <div class="metric"><div><span>장갑</span><strong id="hp-value">100</strong></div><div class="meter"><i id="hp"></i></div></div>
+    <div class="metric"><div><span>에너지</span><strong id="energy-value">100</strong></div><div class="meter"><i id="energy"></i></div></div>
+    <div class="orbit-line"><span>궤도</span><div id="slots"></div><b id="armed" hidden>코어 조립 완료</b></div>
+  </div>
+  <div class="wave-status"><div><span>WAVE</span> <strong id="wave">01</strong><span>/ 06</span></div><div id="wave-name"></div><small>남은 적 <b id="remaining">3</b></small></div>
+  <div class="score"><span>SCORE</span><strong id="score">000000</strong><small>최고 <b id="best-hud">0</b></small></div>
+  <div id="boss" hidden><div><strong>제련 코어</strong><span id="boss-phase">PHASE 01</span></div><div class="meter"><i id="boss-hp"></i></div></div>
+  <div id="wave-banner" hidden role="status"><small id="banner-num"></small><strong id="banner-title"></strong><span id="banner-tip"></span></div>
+  <aside class="controls" aria-label="조작 단축키">
+    <div><kbd>W A S D</kbd><span>이동</span></div>
+    <div><kbd>Q</kbd><span>인력</span></div>
+    <div><kbd>E</kbd><span>척력</span></div>
+    <div id="pulse-key"><kbd>F</kbd><span>충격파</span></div>
+    <div id="dash-key"><kbd>SPACE</kbd><span>대시</span></div>
+    <div id="assembly-key"><kbd>R</kbd><span>조립</span></div>
+  </aside>
+</section>
+<div id="floaters" aria-hidden="true"></div>
+<section id="overlay" aria-label="게임 메뉴">
+  <div class="sheet" id="sheet">
+    <div class="sheet-meta"><span class="live-dot"></span><span id="eyebrow">FOUNDRY PROTOCOL</span></div>
+    <h1 id="title"><span>MAGNET</span><em>ARENA</em></h1>
+    <p id="subtitle" class="subtitle">자력의 지배자</p>
+    <p id="description" class="description">금속을 끌어당겨 방패로 쓰고, 적에게 되쏘세요. 제련소의 여섯 웨이브를 버텨 마지막 코어를 무너뜨리세요.</p>
+    <div id="guide" class="guide">
+      <div><b>01</b><span>끌어당기기<small>좌클릭 유지 · Q</small></span></div>
+      <div><b>02</b><span>발사하기<small>우클릭 · E</small></span></div>
+      <div><b>03</b><span>능력 쓰기<small>충격파 F · 대시 Space · 조립 R</small></span></div>
+    </div>
+    <div id="upgrade-list" class="upgrades" hidden></div>
+    <div class="actions"><button id="primary" class="primary">아레나 진입 <span>↗</span></button><button id="secondary" class="chip" hidden>다시 시작</button></div>
+    <div class="sheet-foot"><span id="record">최고 기록 0점</span><span id="build">PC · 키보드 / 마우스</span></div>
+  </div>
+</section>
+<noscript>JavaScript를 켜야 게임을 실행할 수 있습니다.</noscript>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body></html>
