@@ -2,6 +2,7 @@ import * as P from 'cannon-es';
 import { C } from './settings.js';
 const V=(x,y,z)=>new P.Vec3(x,y,z);
 export const ANCHORS=[[-11,-10],[11,-10],[-11,10],[11,10]];
+export const ANCHOR_COLLIDERS=ANCHORS.map(([x,z])=>({x,z,r:.83}));
 export const STRUCTURES=[[-7,-5],[7,-5],[-7,5],[7,5],[0,-12],[0,12]];
 export function createPhysicalWorld(){
   const world=new P.World({gravity:V(0,-16,0),allowSleep:true});

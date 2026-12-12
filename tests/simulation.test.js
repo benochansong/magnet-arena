@@ -18,7 +18,7 @@ test('pull fills orbit; repel delivers one hit and a real kill',()=>{
  assert.equal(s.drain().filter(e=>e.type==='hit').length,1);
 });
 test('orbit shield consumes a fragment before health takes damage',()=>{
- const s=fresh();s.step({pull:true});const start=s.player.orbit.length;
+ const s=fresh();n(s,42,{pull:true});const start=s.player.orbit.length;
  assert.equal(s.hitPlayer(10,0,4),true);
  assert.equal(s.player.orbit.length,start-1);assert.equal(s.player.hp,100);
  assert.equal(s.hitPlayer(10,0,4),false);
@@ -26,7 +26,7 @@ test('orbit shield consumes a fragment before health takes damage',()=>{
  n(s,23);s.hitPlayer(10,0,4);assert.equal(s.player.hp,90);
 });
 test('three fragments assemble one heavy shot and clear the charge on fire',()=>{
- const s=fresh();s.step({pull:true});
+ const s=fresh();n(s,42,{pull:true});
  assert.equal(s.assemble(),true);assert.equal(s.player.orbit.length,C.capacity-3);
  assert.equal(s.assemble(),false);
  s.step({repel:true});assert.equal(s.player.assembled,false);
@@ -81,6 +81,7 @@ function autoPlay(seed){
   }
   const p=s.player,alive=[...s.enemies].sort((a,b)=>dist(p.x,p.z,a.x,a.z)-dist(p.x,p.z,b.x,b.z));
   played.add(s.wave);
+  if(!alive.length){s.step({pull:true});steps++;continue;}
   const target=alive[0],d=dist(p.x,p.z,target.x,target.z),aim=unit(target.x-p.x,target.z-p.z);
   let mx=aim.z*-1,mz=aim.x;
   if(d<6){mx-=aim.x*.82;mz-=aim.z*.82;}
@@ -90,7 +91,7 @@ function autoPlay(seed){
   if(s.blocked(p.x+mx*.9,p.z+mz*.9,.66)){mx=-mx;mz=-mz;}
   const bullet=s.shots.some(b=>dist(b.x,b.z,p.x,p.z)<2.6);
   const input={mx,mz,aim,pull:true,repel:d<14&&steps%16===0,
-    assemble:target.type==='core'&&p.orbit.length>=3&&steps%33===0,
+    assemble:target.type==='core'&&p.orbit.filter(q=>q.ready).length>=3&&steps%33===0,
     pulse:(d<3.5||bullet)&&p.pulseCd===0,
   };
   s.step(input);
@@ -99,11 +100,56 @@ function autoPlay(seed){
  }
  return {s,state,steps,played,used};
 }
-for(const seed of [4,23,2026])test('full input-only six-wave run with seed '+seed,()=>{
- const {s,state,played,used}=autoPlay(seed);
+for(const seed of [4,23,2026])test('full input-only six-wave run with seed '+seed,t=>{
+ const {s,state,steps,played,used}=autoPlay(seed);
  assert.equal(state,'victory','wave '+s.wave+', HP '+s.player.hp+', kills '+s.kills);
  assert.equal(played.size,C.waveCount);
  assert.equal(s.kills,WAVES.flatMap(w=>w.enemies).length);
  assert.ok(used.has('boss-down'));
  assert.ok(s.score>9000);
+ t.diagnostic('Simulated '+(steps/60).toFixed(1)+'s; final HP '+Math.round(s.player.hp)+'/'+s.player.maxHp+'; score '+s.score);
+});
+
+test('shockwave turns a hostile shot into a damaging friendly projectile',()=>{
+ const s=fresh();const e=s.enemies[0];s.enemies=[e];
+ Object.assign(e,{x:0,z:1.9,cooldown:5,speed:0});s.player.x=0;s.player.z=8;
+ const hp=e.hp;e.hp=100;
+ s.shots=[{id:999,x:0,z:5,vx:0,vz:8,damage:13,life:2}];
+ s.step({pulse:true});assert.equal(s.shots[0].friendly,true);
+ const afterPulse=e.hp;n(s,40);
+ assert.ok(e.hp<afterPulse,'reflected shot damaged the target');
+ assert.ok(hp>0);
+});
+test('dislodged shield scrap cannot be picked back up immediately',()=>{
+ const s=fresh();n(s,42,{pull:true});const q=s.player.orbit.at(-1);
+ s.hitPlayer(12,0,3);
+ for(const p of [...s.props])if(p!==q)s.removeProp(p);
+ n(s,15,{pull:true});
+ assert.equal(s.player.orbit.includes(q),false);
+ assert.ok(q.reclaim>s.clock);
+});
+
+test('assembled core applies its splash once and does not double-hit splash targets',()=>{
+ const s=fresh(),[a,b]=s.enemies;s.enemies=[a,b];
+ Object.assign(a,{x:0,z:4.3,hp:220,cooldown:8});
+ Object.assign(b,{x:2.8,z:4.3,hp:100,cooldown:8});
+ n(s,40,{pull:true});s.step({assemble:true,repel:true,aim:{x:0,z:-1}});n(s,21);
+ assert.ok(a.hp<200);assert.equal(b.hp,78);
+ assert.equal(s.drain().filter(e=>e.type==='burst').length,1);
+});
+
+test('reinforcements prevent an early finish, then allow wave advancement',()=>{
+ const s=fresh();s.enemies=[];s.nextWave();
+ assert.ok(s.pending);const pending=s.pending.roster.length;
+ for(const e of s.enemies)s.hurt(e,999,0,0);
+ s.step();assert.equal(s.state,'combat');assert.equal(s.enemies.length,0);
+ n(s,90);assert.equal(s.enemies.length,pending);assert.equal(s.pending,null);
+ for(const e of s.enemies)s.hurt(e,999,0,0);
+ s.step();assert.equal(s.state,'upgrade');
+});
+test('boss receives more damage during the exposed recovery interval',()=>{
+ const s=fresh();s.enemies=[];s.wave=5;s.nextWave();
+ const e=s.enemies.find(e=>e.type==='core');assert.equal(e.hp,640);
+ s.hurt(e,100,0,0);assert.equal(e.hp,588);
+ e.open=1;s.hurt(e,100,0,0);assert.equal(e.hp,488);
 });

@@ -2,13 +2,13 @@ export const C = Object.freeze({
   size:19, step:1/60, playerRadius:.63, hp:100, maxEnergy:100,
   speed:9, dashSpeed:30, dashCost:22, dashCooldown:1.1, dashTime:.21,
   pulseCost:36, pulseRadius:6.8, pulseCooldown:1.3, capacity:5,
-  pullRange:11, launchSpeed:36, maxProps:82, maxBullets:76, waveCount:6,
+  pullRange:11, grabCost:3.5, launchSpeed:36, maxProps:82, maxBullets:76, waveCount:6,
 });
 export const KINDS = {
   scout:  { name:'추격 드론', hp:25, speed:3.6, radius:.68, melee:11, color:0xff625a, points:100 },
   gunner: { name:'포격 드론', hp:36, speed:2.8, radius:.77, melee:9, color:0xb78cff, points:160 },
   ram:    { name:'돌진 프레임', hp:64, speed:2.45, radius:.94, melee:21, color:0xffa329, points:240 },
-  core:   { name:'제련 코어', hp:340, speed:1.5, radius:1.91, melee:21, color:0xff454e, points:1500 },
+  core:   { name:'제련 코어', hp:640, speed:1.5, radius:1.91, melee:21, color:0xff454e, points:1500 },
 };
 export const WAVES = [
   {name:'첫 점화', tip:'인력으로 금속을 모으고, 적을 조준해 척력으로 발사하세요.', enemies:['scout','scout','scout']},

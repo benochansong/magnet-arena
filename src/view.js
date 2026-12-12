@@ -16,7 +16,7 @@ const geo={
 };
 const standard=(color,metalness=.55,roughness=.55,emissive=0,emissiveIntensity=0)=>
   new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity});
-const basic=(color,op=1)=>new T.MeshBasicMaterial({color,transparent:op<1,opacity:op,side:T.DoubleSide,depthWrite:op===1});
+const basic=(color,op=1)=>new T.MeshBasicMaterial({color,toneMapped:false,transparent:op<1,opacity:op,side:T.DoubleSide,depthWrite:op===1});
 const mat={
   slab:standard(0x20292d,.4,.83), dark:standard(0x232e34,.69,.58),
   rail:standard(0x48565d,.55,.52), inset:standard(0x10191e,.52,.63),
@@ -25,7 +25,7 @@ const mat={
   heavy:standard(0xb58c54,.69,.36,0x4a2811,.42), held:standard(0x3bd5cb,.55,.36,0x0cae9f,1.25),
   fired:standard(0x74fee8,.52,.34,0x1dffba,1.9), charge:standard(0xffdb87,.59,.33,0xff9224,1.7),
   white:basic(0xedfff9), cyanRing:basic(0x25eac5,.66), faintRing:basic(0x487488,.46),
-  bullet:basic(0xff653e), bulletCore:basic(0xffce77), darkCore:standard(0x3b2731,.60,.53),
+  bullet:basic(0xff653e), bulletCore:basic(0xffce77), reflected:basic(0x44fce6), darkCore:standard(0x3b2731,.60,.53),
   line:basic(0x88dacf,.57), aim:basic(0x7de8d5,.78),
 };
 const enemyMats=Object.fromEntries(Object.entries(KINDS).map(([k,v])=>[k,basic(v.color)]));
@@ -79,6 +79,21 @@ function createFloor(parent){
     block(darkTech,mat.rail,x,h-1.55,z,.7,.11,2.4);
   }
 }
+function batchFloor(root){
+  root.updateMatrixWorld(true);
+  const groups=new Map();
+  root.traverse(o=>{
+    if(!o.isMesh||o.material.transparent)return;
+    const k=o.geometry.uuid+o.material.uuid;
+    const members=groups.get(k)||[];members.push(o);groups.set(k,members);
+  });
+  for(const members of groups.values()){
+    if(members.length<3)continue;
+    const batch=new T.InstancedMesh(members[0].geometry,members[0].material,members.length);
+    members.forEach((o,i)=>{batch.setMatrixAt(i,o.matrixWorld);o.removeFromParent();});
+    batch.computeBoundingSphere();root.add(batch);
+  }
+}
 function createPlayer(parent){
   const group=new T.Group();parent.add(group);
   const base=groundRing(group,mat.cyanRing,.83,.048,geo.thinRing);base.visible=true;
@@ -106,6 +121,16 @@ function createEnemy(parent,type){
   mesh(type==='core'?geo.ico:geo.oct,type==='core'?mat.darkCore:mat.dark,model,0,1.04*r,0,.98*r,1.04*r,.96*r);
   mesh(geo.sphere,m,model,0,1.3*r,.47*r,.34*r,.29*r,.28*r);
   mesh(geo.cyl,mat.rail,model,0,.64*r,0,.79*r,.39*r,.80*r);
+  if(type==='gunner'){
+    for(const x of [-.75,.75]){
+      block(model,mat.rail,r*x,.84*r,.47*r,.19*r,.26*r,1.00*r);
+      block(model,m,r*x,.84*r,.98*r,.17*r,.13*r,.055*r);
+    }
+  }
+  if(type==='ram'){
+    block(model,mat.rail,0,.63*r,.85*r,1.52*r,.46*r,.42*r);
+    block(model,m,0,.71*r,1.08*r,1.20*r,.063*r,.05*r);
+  }
   const count=type==='core'?6:type==='ram'?4:2;
   for(let i=0;i<count;i++){
     const a=(i/count)*TAU;
@@ -119,7 +144,8 @@ function createEnemy(parent,type){
   const tell=groundRing(group,basic(0xff792d,.53),r*1.63,.058);tell.visible=false;
   const beam=block(group,basic(0xff6a31,.34),0,.063,0,1.25,.025,1);beam.visible=false;
   const flash=mesh(geo.sphere,basic(0xffa36a,.21),model,0,r,0,r,r,r);flash.visible=false;
-  return {group,model,tell,beam,halo,health,hp,background,flash};
+  const shield=type==='core'?groundRing(group,basic(0x8d84ff,.64),r*1.35,.07):null;
+  return {group,model,tell,beam,halo,health,hp,background,flash,shield};
 }
 function createStructure(parent,s){
   const a=new T.Group();a.position.set(s.x,0,s.z);parent.add(a);
@@ -139,7 +165,7 @@ const effectStyle={
   hit:[0xffdfab,1.0,.24],kill:[0xff9051,2.25,.39],'boss-down':[0xffac61,9,.84],
   dash:[0x31ffd1,2.4,.31],grapple:[0x71e0ff,2.5,.32],pulse:[0x24ffcb,C.pulseRadius,.46],
   block:[0x8bfeff,2.0,.36],break:[0xffac5e,2.2,.39],clang:[0xcc8754,.72,.18],
-  damage:[0xff4d43,2.15,.38],assemble:[0xffcc84,2.18,.45],super:[0xffae45,2.24,.35],
+  burst:[0xffb148,3.0,.54], reflect:[0x53ffda,1.1,.22], damage:[0xff4d43,2.15,.38],assemble:[0xffcc84,2.18,.45],super:[0xffae45,2.24,.35],
   spawn:[0xfe834e,1.5,.63],clear:[0x33ffe1,4.8,.64],victory:[0x80ffe8,8,.84],
 };
 export class ArenaView{
@@ -153,7 +179,7 @@ export class ArenaView{
     this.scene.add(new T.HemisphereLight(0xc5eaff,0x3e423d,2.3));
     const key=new T.DirectionalLight(0xffe5c8,2.55);key.position.set(-9,26,12);this.scene.add(key);
     const rim=new T.DirectionalLight(0x39b7df,1.4);rim.position.set(10,8,-10);this.scene.add(rim);
-    createFloor(this.scene);
+    const floor=new T.Group();this.scene.add(floor);createFloor(floor);batchFloor(floor);
     this.dynamic=new T.Group();this.scene.add(this.dynamic);this.props=new Map();this.enemies=new Map();this.shots=new Map();this.structures=new Map();
     this.player=createPlayer(this.scene);this.fx=new T.Group();this.scene.add(this.fx);
     this.effects=[];this.sparks=[];this.shake=0;this.focus=new T.Vector3(0,0,5);this.ndc=new T.Vector2();
@@ -199,12 +225,12 @@ export class ArenaView{
   event(e,reduced){
     const info=effectStyle[e.type];if(!info)return;
     const [col,r,life]=info;
-    if(!reduced&&['hit','super','pulse','damage','boss-down','break'].includes(e.type))
+    if(!reduced&&['hit','super','burst','pulse','damage','boss-down','break'].includes(e.type))
       this.shake=Math.max(this.shake,e.type==='damage'?.29:e.type==='pulse'?.24:e.type==='boss-down'?.45:.13);
     if(this.effects.length>=70)return;
     const ring=groundRing(this.fx,basic(col,.79),.15,.085,geo.thinRing);ring.position.x=e.x;ring.position.z=e.z;
     this.effects.push({mesh:ring,life,max:life,r});
-    if(reduced||!['hit','kill','super','break','boss-down','block','assemble','launch'].includes(e.type))return;
+    if(reduced||!['hit','kill','super','burst','break','boss-down','block','assemble','launch'].includes(e.type))return;
     const count=e.type==='boss-down'?23:e.type==='break'?17:e.type==='hit'?7:10;
     for(let i=0;i<count&&this.sparks.length<150;i++){
       const a=Math.random()*TAU,sp=Math.random()*7+2,l=.22+Math.random()*.27;
@@ -221,7 +247,7 @@ export class ArenaView{
     }
     for(const [id,o] of map)if(!live.has(id)){
       const obj=o.group||o;obj.removeFromParent();
-      if(map===this.enemies)for(const n of [o.halo,o.tell,o.beam,o.flash])n.material.dispose();
+      if(map===this.enemies)for(const n of [o.halo,o.tell,o.beam,o.flash,o.shield])n?.material.dispose();
       map.delete(id);
     }
   }
@@ -235,7 +261,7 @@ export class ArenaView{
     this.aim.visible=!!pointer&&sim.state==='combat';this.beam.visible=this.aim.visible;
     if(this.aim.visible){
       this.screenAim(pointer,p);
-      this.aim.position.set(this.aimPoint.x,0,this.aimPoint.z);
+      this.aim.position.set(this.aimPoint.x,.65,this.aimPoint.z);
       const length=Math.min(6,Math.hypot(this.aimPoint.x-p.x,this.aimPoint.z-p.z));
       this.beam.position.set(p.x+p.aim.x*(length*.5+.64),.07,p.z+p.aim.z*(length*.5+.64));
       this.beam.rotation.y=Math.atan2(p.aim.x,p.aim.z);this.beam.scale.z=length;
@@ -244,7 +270,7 @@ export class ArenaView{
     this.sync(this.props,sim.props,q=>mesh(q.heavy?geo.box:geo.oct,mat.scrap,this.dynamic), (o,q)=>{
       const b=q.body;const size=q.r*(q.charged?2:1.22);
       o.position.copy(b.position);o.quaternion.copy(b.quaternion);o.scale.set(size*(q.heavy?1.18:1),size*(q.heavy?.72:.96),size);
-      o.material=q.charged?mat.charge:q.state==='held'?mat.held:q.state==='fired'?mat.fired:q.heavy?mat.heavy:mat.scrap;
+      o.material=q.charged?mat.charge:q.state==='held'?(q.ready?mat.held:mat.scrap):q.state==='fired'?mat.fired:q.heavy?mat.heavy:mat.scrap;
     });
     this.sync(this.enemies,sim.enemies,e=>createEnemy(this.dynamic,e.type),(o,e)=>{
       o.group.position.set(e.x,0,e.z);o.model.rotation.y=e.angle;
@@ -254,6 +280,7 @@ export class ArenaView{
       o.tell.visible=e.state==='windup';o.tell.scale.setScalar(e.r*(1.55+.12*Math.sin(t*18)));
       o.beam.visible=e.state==='windup'&&(e.type==='ram'||e.type==='gunner');
       o.flash.visible=e.flash>0&&!reduced;
+      if(o.shield)o.shield.visible=e.open<=0;
       if(o.beam.visible){
         const len=e.type==='ram'?10:13;
         o.beam.position.set(e.ax*len*.5,.062,e.az*len*.5);o.beam.rotation.y=Math.atan2(e.ax,e.az);o.beam.scale.x=e.type==='ram'?1.22:.22;o.beam.scale.z=len;
@@ -262,7 +289,7 @@ export class ArenaView{
     this.sync(this.shots,sim.shots,()=>{
       const g=new T.Group();this.dynamic.add(g);mesh(geo.oct,mat.bullet,g,0,0,0,.18,.14,.41);
       mesh(geo.sphere,mat.bulletCore,g,0,0,.13,.11);return g;
-    },(o,b)=>{o.position.set(b.x,.78,b.z);o.rotation.y=Math.atan2(b.vx,b.vz);});
+    },(o,b)=>{o.position.set(b.x,.78,b.z);o.rotation.y=Math.atan2(b.vx,b.vz);o.children[0].material=b.friendly?mat.reflected:mat.bullet;});
     this.effects=this.effects.filter(e=>{
       e.life-=dt;if(e.life<=0){e.mesh.removeFromParent();e.mesh.material.dispose();return false;}
       e.mesh.material.opacity=(e.life/e.max)*.76;e.mesh.scale.setScalar(.15+e.r*(1-Math.pow(e.life/e.max,2)));return true;

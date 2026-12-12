@@ -24,8 +24,8 @@ function settings(){
   $('motion').textContent=config.reduced?'효과 감소':'효과 보통';$('motion').setAttribute('aria-pressed',config.reduced);
 }
 settings();
-$('mute').onclick=()=>{config.muted=!config.muted;settings();sounds.setMuted(config.muted);save('muted',config.muted);};
-$('motion').onclick=()=>{config.reduced=!config.reduced;settings();save('reduced',config.reduced);};
+$('mute').onclick=()=>{config.muted=!config.muted;settings();sounds.setMuted(config.muted);save('muted',config.muted);if(sim.state==='combat'&&!paused)canvas.focus();};
+$('motion').onclick=()=>{config.reduced=!config.reduced;settings();save('reduced',config.reduced);if(sim.state==='combat'&&!paused)canvas.focus();};
 function pause(){
   if(sim.state!=='combat'||!view)return;
   paused=!paused;controls.clear();acc=0;if(!paused){canvas.focus();sounds.unlock();}
@@ -98,16 +98,17 @@ function updateHud(){
   if(slotCount!==p.capacity){
     slotCount=p.capacity;$('slots').replaceChildren(...Array.from({length:slotCount},()=>document.createElement('i')));
   }
-  $('slots').setAttribute('aria-label','보유 파편 '+p.orbit.length+' / '+p.capacity);
-  Array.from($('slots').children).forEach((el,i)=>el.classList.toggle('active',i<p.orbit.length));
+  const ready=p.orbit.filter(q=>q.ready).length;
+  $('slots').setAttribute('aria-label','발사 가능한 파편 '+ready+' / '+p.capacity);
+  Array.from($('slots').children).forEach((el,i)=>{el.classList.toggle('active',i<ready);el.classList.toggle('incoming',i>=ready&&i<p.orbit.length);});
   $('armed').hidden=!p.assembled;
-  set('wave',String(sim.wave).padStart(2,'0'));set('wave-name',WAVES[sim.wave-1]?.name||'');set('remaining',sim.enemies.length);
+  set('wave',String(sim.wave).padStart(2,'0'));set('wave-name',WAVES[sim.wave-1]?.name||'');set('remaining',sim.enemies.length+(sim.pending?.roster.length||0));
   set('score',String(sim.score).padStart(6,'0'));set('best-hud',best.toLocaleString('ko-KR'));
   $('pulse-key').classList.toggle('unavailable',p.pulseCd>0||p.energy<C.pulseCost);
   $('dash-key').classList.toggle('unavailable',p.dashCd>0||p.energy<C.dashCost*p.dashFactor);
-  $('assembly-key').classList.toggle('ready',p.orbit.length>=3||p.assembled);
+  $('assembly-key').classList.toggle('ready',ready>=3||p.assembled);
   const boss=sim.enemies.find(e=>e.type==='core');
-  $('boss').hidden=!boss;if(boss){bars('boss-hp',boss.hp/boss.maxHp);set('boss-phase',boss.hp<=boss.maxHp*.5?'PHASE 02':'PHASE 01');}
+  $('boss').hidden=!boss;if(boss){bars('boss-hp',boss.hp/boss.maxHp);set('boss-phase',(boss.hp<=boss.maxHp*.5?'PHASE 02':'PHASE 01')+(boss.open>0?' · 코어 노출':' · 차폐 중'));}
   $('wave-banner').hidden=clock>bannerUntil||sim.state!=='combat'||paused;
   $('hurt-fx').classList.toggle('on',!config.reduced&&clock<damageUntil&&!paused);
 }
@@ -122,6 +123,9 @@ function events(){
     if(e.type==='wave'){
       bannerUntil=clock+2.45;set('banner-num','WAVE '+String(e.wave).padStart(2,'0'));
       set('banner-title',WAVES[e.wave-1].name);set('banner-tip',WAVES[e.wave-1].tip);
+    }
+    if(e.type==='reinforce'){
+      bannerUntil=clock+1.55;set('banner-num','REINFORCEMENTS');set('banner-title','증원 도착');set('banner-tip','경기장 가장자리에서 적이 추가됩니다.');
     }
     if(e.type==='hit')popup(e,e.amount);
     if(e.type==='block')popup(e,'방어',true);
@@ -155,6 +159,6 @@ function frame(now){
 try{
   view=new ArenaView(canvas);paintState();
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(sim.state==='combat'&&!paused)pause();});
-  if(test)window.__arenaQA={get sim(){return sim;},state:()=>({...sim.snapshot(),paused,best}),screen:(x,z,y)=>view.project(x,z,y)};
+  if(test)window.__arenaQA={get sim(){return sim;},state:()=>({...sim.snapshot(),paused,best}),screen:(x,z,y)=>view.project(x,z,y),renderStats:()=>({...view.renderer.info.render})};
   requestAnimationFrame(frame);
 }catch(err){console.error('MAGNET ARENA: '+err.message);paintState();}

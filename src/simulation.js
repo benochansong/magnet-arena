@@ -1,7 +1,7 @@
 import * as P from 'cannon-es';
 import { C, KINDS, WAVES, UPGRADES } from './settings.js';
 import { clamp, dist, unit, segmentCircle, rng } from './math.js';
-import { ANCHORS, STRUCTURES, staticBox, propBody, createPhysicalWorld } from './arena.js';
+import { ANCHORS, ANCHOR_COLLIDERS, STRUCTURES, staticBox, propBody, createPhysicalWorld } from './arena.js';
 import { createEnemy, updateEnemy } from './director.js';
 const V=(x,y,z)=>new P.Vec3(x,y,z);
 
@@ -9,7 +9,7 @@ export class Simulation {
   constructor(seed=Date.now()){
     this.rand=rng(seed);this.world=createPhysicalWorld();this.clock=0;this.counter=0;
     this.events=[];this.enemies=[];this.shots=[];this.props=[];this.structures=[];
-    this.score=0;this.wave=0;this.state='menu';this.options=[];this.upgrades={};this.kills=0;
+    this.score=0;this.wave=0;this.pending=null;this.state='menu';this.options=[];this.upgrades={};this.kills=0;
     this.player={x:0,z:8,hp:C.hp,maxHp:C.hp,energy:C.maxEnergy,regen:21,damage:1,reach:C.pullRange,capacity:C.capacity,orbit:[],assembled:false,pull:false,
       aim:{x:0,z:-1},dashFactor:1,dash:0,dashCd:0,pulseCd:0,invuln:0};
     for(const [x,z] of STRUCTURES)this.addStructure(x,z);
@@ -31,7 +31,7 @@ export class Simulation {
     }
     const heavy=forcedHeavy||this.rand()<.26,r=heavy?.48:.32,mass=heavy?2.35:1.05;
     const body=propBody(this.world,x,r+.04,z,r,mass);
-    const q={id:++this.counter,body,r,heavy,age:0,state:'loose',armed:0,tag:new Set(),strength:0,charged:false};
+    const q={id:++this.counter,body,r,heavy,age:0,state:'loose',armed:0,ready:false,tag:new Set(),strength:0,charged:false,burst:false,reclaim:0};
     this.props.push(q);return q;
   }
   removeProp(q){
@@ -50,15 +50,22 @@ export class Simulation {
   start(){if(this.state!=='menu')return;this.nextWave();}
   nextWave(){
     this.wave++;this.state='combat';this.shots=[];this.restock(30);
-    const roster=WAVES[this.wave-1].enemies,offset=this.wave===1?0:this.rand()*Math.PI*2;
+    const roster=WAVES[this.wave-1].enemies;
+    const split=this.wave>1&&this.wave<6?Math.ceil(roster.length*.60):roster.length;
+    this.pending=split<roster.length?{roster:roster.slice(split),at:this.clock+4.3+this.wave*.26,accelerated:false}:null;
+    this.spawn(roster.slice(0,split));
+    this.emit('wave',this.player.x,this.player.z,{wave:this.wave});
+  }
+  spawn(roster,reinforcement=false){
+    const training=this.wave===1,offset=training?0:this.rand()*Math.PI*2;
     roster.forEach((type,i)=>{
-      const a=(i-(this.wave===1?1:0))*Math.PI*2/(this.wave===1?12:roster.length)+offset;
-      let x=Math.sin(a)*(this.wave===1?11:14.6),z=-Math.cos(a)*(this.wave===1?11:14.6);
+      const a=(i-(training?1:0))*Math.PI*2/(training?12:roster.length)+offset;
+      let x=Math.sin(a)*(training?11:14.6),z=-Math.cos(a)*(training?11:14.6);
       if(type==='core'){x=0;z=-8.1;}
       if(dist(x,z,this.player.x,this.player.z)<6){x=-Math.sign(this.player.x||1)*14;z=-Math.sign(this.player.z||1)*(5+i*1.4);}
       const e=createEnemy(++this.counter,type,x,z,this.wave);this.confine(e,e.r);this.enemies.push(e);this.emit('spawn',x,z);
     });
-    this.emit('wave',this.player.x,this.player.z,{wave:this.wave});
+    if(reinforcement)this.emit('reinforce',this.player.x,this.player.z);
   }
   choose(key){
     if(this.state!=='upgrade'||!this.options.includes(key))return false;
@@ -68,9 +75,10 @@ export class Simulation {
   blocked(x,z,r){
     return ANCHORS.some(([a,b])=>dist(a,b,x,z)<r+.79)||this.structures.some(s=>s.hp>0&&dist(s.x,s.z,x,z)<r+s.r);
   }
+  *colliders(){yield* ANCHOR_COLLIDERS;for(const s of this.structures)if(s.hp>0)yield s;}
   confine(e,r){
     const limit=C.size-r-.15;
-    for(const s of [...ANCHORS.map(([x,z])=>({x,z,r:.83})),...this.structures.filter(s=>s.hp>0)]){
+    for(const s of this.colliders()){
       const x=e.x-s.x,z=e.z-s.z,d=Math.hypot(x,z),gap=r+s.r;
       if(d<gap){const n=unit(x,z,e===this.player?1:0,e===this.player?0:1);e.x=s.x+n.x*gap;e.z=s.z+n.z*gap;}
     }
@@ -78,6 +86,7 @@ export class Simulation {
   }
   hurt(e,amount,x,z,knock=6){
     if(e.hp<=0)return;
+    if(e.type==='core'&&e.open<=0)amount*=.52;
     e.hp-=amount;e.flash=.14;
     const n=unit(e.x-x,e.z-z);
     if(e.type==='core')knock*=.24;
@@ -92,8 +101,9 @@ export class Simulation {
   hitPlayer(amount,x,z){
     const p=this.player;
     if(p.invuln>0||p.dash>0||this.state!=='combat')return false;
-    if(p.orbit.length){
-      const q=p.orbit.pop();this.loosen(q);q.body.velocity.set((q.body.position.x-p.x)*4,4,(q.body.position.z-p.z)*4);
+    const shield=p.orbit.findLastIndex(q=>q.ready);
+    if(shield>=0){
+      const [q]=p.orbit.splice(shield,1);this.loosen(q,1.6);const n=unit(q.body.position.x-p.x,q.body.position.z-p.z);q.body.velocity.set(n.x*7,4,n.z*7);
       p.invuln=.32;this.emit('block',p.x,p.z);return true;
     }
     p.hp=Math.max(0,p.hp-amount);p.invuln=.55;this.emit('damage',p.x,p.z,{amount,x,z});
@@ -116,24 +126,27 @@ export class Simulation {
     this.shots.push({id:++this.counter,x:e.x+x*(e.r+.45),z:e.z+z*(e.r+.45),vx:x*speed,vz:z*speed,damage,life:4.5});
     if(e.type==='gunner')this.emit('shot',e.x,e.z);
   }
-  loosen(q){
-    q.state='loose';q.armed=0;q.charged=false;q.body.collisionFilterMask=-1;q.tag.clear();q.body.wakeUp();
+  loosen(q,delay=0){
+    q.reclaim=Math.max(q.reclaim,this.clock+delay);q.state='loose';q.armed=0;q.ready=false;q.charged=false;q.body.collisionFilterMask=-1;q.tag.clear();q.body.wakeUp();
   }
   attract(dt){
     const p=this.player;
-    const candidates=this.props.filter(q=>q.state==='loose'&&dist(p.x,p.z,q.body.position.x,q.body.position.z)<p.reach)
+    const candidates=this.props.filter(q=>q.state==='loose'&&q.reclaim<=this.clock&&dist(p.x,p.z,q.body.position.x,q.body.position.z)<p.reach)
       .sort((a,b)=>dist(p.x,p.z,a.body.position.x,a.body.position.z)-dist(p.x,p.z,b.body.position.x,b.body.position.z)||a.id-b.id);
-    for(const q of candidates.slice(0,Math.max(0,p.capacity-p.orbit.length))){
-      q.state='held';q.body.collisionFilterMask=0;q.body.wakeUp();
-      p.orbit.push(q);this.emit('grab',q.body.position.x,q.body.position.z,{heavy:q.heavy});
+    for(const q of candidates.slice(0,Math.max(0,Math.min(p.capacity-p.orbit.length,Math.floor(p.energy/C.grabCost))))){
+      q.state='held';q.ready=false;q.body.collisionFilterMask=0;q.body.wakeUp();
+      p.energy-=C.grabCost;p.orbit.push(q);this.emit('grab',q.body.position.x,q.body.position.z,{heavy:q.heavy});
     }
-    if(candidates.length)p.energy=clamp(p.energy-5*dt,0,C.maxEnergy);
+    if(p.orbit.length)p.energy=Math.max(0,p.energy-3*dt);
   }
   orbit(){
     const p=this.player;
     for(let i=0;i<p.orbit.length;i++){
       const q=p.orbit[i],b=q.body,a=this.clock*2.75+i*2*Math.PI/p.orbit.length;
       const x=p.x+Math.cos(a)*1.72,z=p.z+Math.sin(a)*1.72,y=1.25+Math.sin(a*2)*.28;
+      if(!q.ready&&Math.hypot(x-b.position.x,y-b.position.y,z-b.position.z)<.66){
+        q.ready=true;this.emit('lock',b.position.x,b.position.z);
+      }
       b.wakeUp();b.force.set(0,16*b.mass,0);b.velocity.set(clamp((x-b.position.x)*12,-29,29),clamp((y-b.position.y)*12,-29,29),clamp((z-b.position.z)*12,-29,29));
       b.angularVelocity.set(1.8,2.4,1);
     }
@@ -155,7 +168,11 @@ export class Simulation {
     p.pulseCd=C.pulseCooldown;
     for(const e of this.enemies)if(dist(e.x,e.z,p.x,p.z)<C.pulseRadius+e.r)this.hurt(e,23*p.damage,p.x,p.z,15);
     for(const s of this.structures)if(s.hp>0&&dist(s.x,s.z,p.x,p.z)<C.pulseRadius)this.damageStructure(s,26*p.damage);
-    this.shots=this.shots.filter(b=>dist(b.x,b.z,p.x,p.z)>C.pulseRadius);
+    for(const b of this.shots){
+      if(b.friendly||dist(b.x,b.z,p.x,p.z)>C.pulseRadius)continue;
+      const n=unit(b.x-p.x,b.z-p.z);b.vx=n.x*18;b.vz=n.z*18;b.friendly=true;b.life=1.5;b.damage=20*p.damage;
+      this.emit('reflect',b.x,b.z);
+    }
     for(const q of this.props){
       const b=q.body;if(q.state!=='loose'||dist(b.position.x,b.position.z,p.x,p.z)>C.pulseRadius)continue;
       const n=unit(b.position.x-p.x,b.position.z-p.z);
@@ -164,8 +181,8 @@ export class Simulation {
     this.emit('pulse',p.x,p.z,{radius:C.pulseRadius});
   }
   assemble(){
-    const p=this.player;if(p.assembled||p.orbit.length<3)return false;
-    for(const q of p.orbit.slice(-3))this.removeProp(q);
+    const p=this.player,ready=p.orbit.filter(q=>q.ready);if(p.assembled||ready.length<3)return false;
+    for(const q of ready.slice(-3))this.removeProp(q);
     p.assembled=true;this.emit('assemble',p.x,p.z);return true;
   }
   repel(){
@@ -173,7 +190,7 @@ export class Simulation {
     if(p.repelCd>0)return;
     p.repelCd=.17;
     if(p.assembled){q=this.addProp(p.x,p.z,true);if(q){p.assembled=false;charged=true;}}
-    if(!q&&p.orbit.length)q=p.orbit.shift();
+    if(!q){const idx=p.orbit.findIndex(q=>q.ready);if(idx>=0)[q]=p.orbit.splice(idx,1);}
     if(q){
       // Launch at the player's focus point so orbit phase does not shift aim.
       const b=q.body;this.loosen(q);
@@ -181,7 +198,7 @@ export class Simulation {
       b.previousPosition.copy(b.position);b.interpolatedPosition.copy(b.position);
       const speed=charged?42:q.heavy?32:C.launchSpeed;
       b.velocity.set(n.x*speed,2,n.z*speed);b.angularVelocity.set(9,6,5);
-      q.state='fired';q.armed=1.5;q.strength=(charged?108:q.heavy?55:38)*p.damage;q.charged=charged;
+      q.state='fired';q.reclaim=this.clock+1.45;q.armed=1.5;q.strength=(charged?108:q.heavy?55:38)*p.damage;q.charged=charged;q.burst=charged;
       this.emit(charged?'super':'launch',p.x,p.z,{dx:n.x,dz:n.z});
     } else if(this.spend(12)){
       for(const e of this.enemies){
@@ -195,17 +212,35 @@ export class Simulation {
   }
   updateShots(dt){
     const p=this.player;
+    const coverObjects=[...this.colliders()];
     this.shots=this.shots.filter(b=>{
       const x=b.x+b.vx*dt,z=b.z+b.vz*dt;b.life-=dt;
       if(b.life<=0||Math.max(Math.abs(x),Math.abs(z))>C.size)return false;
-      const structures=[...ANCHORS.map(([a,b])=>({x:a,z:b,r:.78})),...this.structures.filter(s=>s.hp>0)];
       let cover=Infinity;
-      for(const s of structures)cover=Math.min(cover,segmentCircle(b.x,b.z,x,z,s.x,s.z,s.r));
-      const hit=segmentCircle(b.x,b.z,x,z,p.x,p.z,C.playerRadius+.22+(p.orbit.length?.37:0));
+      for(const s of coverObjects)cover=Math.min(cover,segmentCircle(b.x,b.z,x,z,s.x,s.z,s.r));
+      if(b.friendly){
+        let hit=null,t=Infinity;
+        for(const e of this.enemies){
+          if(e.hp<=0)continue;
+          const h=segmentCircle(b.x,b.z,x,z,e.x,e.z,e.r+.19);
+          if(h<t){hit=e;t=h;}
+        }
+        if(hit&&t<=cover){this.hurt(hit,b.damage,b.x,b.z,7);return false;}
+        if(cover!==Infinity){this.emit('clang',x,z);return false;}
+        b.x=x;b.z=z;return true;
+      }
+      const hit=segmentCircle(b.x,b.z,x,z,p.x,p.z,C.playerRadius+.22+(p.orbit.some(q=>q.ready)?.37:0));
       if(hit!==Infinity&&hit<=cover){this.hitPlayer(b.damage,b.x,b.z);return false;}
       if(cover!==Infinity){this.emit('clang',x,z);return false;}
       b.x=x;b.z=z;return true;
     });
+  }
+  coreBurst(q,x,z,primary){
+    q.burst=false;this.emit('burst',x,z);
+    for(const e of this.enemies)
+      if(e!==primary&&e.hp>0&&dist(e.x,e.z,x,z)<2.8+e.r){q.tag.add(e.id);this.hurt(e,22*this.player.damage,x,z,11);}
+    for(const s of this.structures)
+      if(s!==primary&&s.hp>0&&dist(s.x,s.z,x,z)<2.8){q.tag.add(s.id);this.damageStructure(s,21*this.player.damage);}
   }
   updateProps(dt){
     const previous=new Map(this.props.filter(q=>q.state==='fired').map(q=>[q.id,[q.body.position.x,q.body.position.z]]));
@@ -224,6 +259,8 @@ export class Simulation {
       hits.sort((a,b)=>a.t-b.t);
       for(const hit of hits){
         if(hit.t===Infinity||Math.max(y,0)>3.2)break;
+        if(q.tag.has(hit.e?.id??hit.s?.id))continue;
+        if(q.burst)this.coreBurst(q,ax+(x-ax)*hit.t,az+(z-az)*hit.t,hit.e||hit.s);
         if(hit.e){q.tag.add(hit.e.id);this.hurt(hit.e,q.strength,ax,az,q.charged?18:9);}
         if(hit.s){q.tag.add(hit.s.id);this.damageStructure(hit.s,q.strength);}
         if(!q.charged||hit.anchor){
@@ -260,7 +297,13 @@ export class Simulation {
     this.separate();
     this.orbit();this.updateProps(dt);this.updateShots(dt);
     this.enemies=this.enemies.filter(e=>e.hp>0);
-    if(this.state==='combat'&&this.enemies.length===0){
+    if(this.state==='combat'&&this.pending){
+      if(this.enemies.length===0&&!this.pending.accelerated){
+        this.pending.at=Math.min(this.pending.at,this.clock+1.35);this.pending.accelerated=true;
+      }
+      if(this.pending.at<=this.clock){const incoming=this.pending;this.pending=null;this.spawn(incoming.roster,true);}
+    }
+    if(this.state==='combat'&&this.enemies.length===0&&!this.pending){
       this.score+=this.wave*150;this.shots=[];
       if(this.wave===C.waveCount){this.state='victory';this.emit('victory',p.x,p.z);}
       else{
@@ -288,7 +331,7 @@ export class Simulation {
   }
   snapshot(){
     const p=this.player;
-    return {wave:this.wave,state:this.state,score:this.score,kills:this.kills,player:{x:p.x,z:p.z,hp:p.hp,energy:p.energy,orbit:p.orbit.length,assembled:p.assembled,dash:p.dash},
-      enemies:this.enemies.map(e=>({id:e.id,type:e.type,x:e.x,z:e.z,hp:e.hp,state:e.state})),props:this.props.length,structures:this.structures.filter(s=>s.hp>0).length,options:[...this.options]};
+    return {wave:this.wave,state:this.state,score:this.score,kills:this.kills,player:{x:p.x,z:p.z,hp:p.hp,energy:p.energy,orbit:p.orbit.length,ready:p.orbit.filter(q=>q.ready).length,assembled:p.assembled,dash:p.dash},
+      enemies:this.enemies.map(e=>({id:e.id,type:e.type,x:e.x,z:e.z,hp:e.hp,state:e.state})),props:this.props.length,structures:this.structures.filter(s=>s.hp>0).length,pending:this.pending?.roster.length||0,options:[...this.options]};
   }
 }
