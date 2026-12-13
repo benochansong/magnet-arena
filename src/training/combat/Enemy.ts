@@ -28,7 +28,21 @@ export type Credit = {
   counter: boolean;
   enhanced?: boolean;
 };
+import type { Trait } from '../progression/Campaign.ts';
 export class Enemy {
+  traits: Trait[] = [];
+  boss = false;
+  mark = false;
+  coreAttacker = false;
+  lastDamage = -10;
+  lastAttack = -10;
+  regen = 0;
+  commanded = false;
+  checkpoint = new Vec3();
+  stuck = 0;
+  get swift() {
+    return this.traits.includes('SWIFT');
+  }
   id: number;
   kind: Kind;
   spec: (typeof units)[Kind];
@@ -60,7 +74,7 @@ export class Enemy {
   constructor(kind: Kind, id: number, pos: Vec3) {
     this.kind = kind;
     this.id = id;
-    this.spec = units[kind];
+    this.spec = { ...units[kind] };
     this.hp = this.spec.hp;
     this.body = new Body({
       mass: this.spec.mass,

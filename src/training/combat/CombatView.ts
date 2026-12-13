@@ -88,6 +88,14 @@ function robot(e: Enemy) {
   const arms: T.Mesh[] = [];
   const r = e.spec.radius;
   model.scale.setScalar(r);
+  if (e.traits.length) {
+    for (const side of [-1, 1]) {
+      piece(steel, side * 0.77, 0.64, 0, 0.45, 0.72, 0.92).rotation.z =
+        -side * 0.32;
+      piece(lamp, side * 0.87, 1.04, 0, 0.18, e.boss ? 1.1 : 0.42, 0.18);
+    }
+    piece(lamp, 0, 0.9, 0, 0.56, 0.56, 0.56, orb);
+  }
   piece(dark, 0, 0, 0, 1.6, 1.45, 1.5, orb);
   piece(lamp, 0, 0.32, 0.67, 0.85, 0.22, 0.23);
   piece(lamp, 0, 0.12, -0.75, 0.65, 0.65, 0.2, orb);
@@ -214,7 +222,16 @@ export class CombatView {
     el('restart').textContent = '다시 도전';
     set('rank', '');
   }
+  syncBots(c: CombatManager) {
+    if (this.bots.length > c.enemies.length) this.bind(c);
+    while (this.bots.length < c.enemies.length) {
+      const b = robot(c.enemies[this.bots.length]);
+      this.view.scene.add(b.model, b.warning);
+      this.bots.push(b);
+    }
+  }
   pick(c: CombatManager) {
+    this.syncBots(c);
     this.focus = undefined;
     const ray = this.view.camera.ray;
     let nearest = Infinity;
@@ -255,6 +272,7 @@ export class CombatView {
     });
   }
   draw(c: CombatManager, effects: EffectsManager) {
+    this.syncBots(c);
     const s = c.s,
       t = s.time,
       d = c.damage,
@@ -367,7 +385,10 @@ export class CombatView {
         effects.arc(e.pos.x, e.pos.y + e.spec.radius * 0.7, e.pos.z);
         if (!b.warning.visible) b.lamp.color.setHex(0x99edff);
       }
+      if (e.traits.includes('OVERCHARGED') && b.warning.visible)
+        b.lamp.color.multiplyScalar(2 + Math.sin(t * 18));
       const detail =
+        e.traits.length > 0 ||
         this.focus === e ||
         e.flash > 0 ||
         b.warning.visible ||
@@ -375,6 +396,13 @@ export class CombatView {
         e.kind === 'guard';
       if (detail) {
         const text =
+          (e.boss
+            ? 'BOSS '
+            : e.mark
+              ? '◎ 표적 '
+              : e.traits.length
+                ? '◆ '
+                : '') +
           e.spec.name +
           ' ' +
           e.hp +

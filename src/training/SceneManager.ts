@@ -281,6 +281,7 @@ export class SceneManager {
       a.metals.length +
         1 +
         72 +
+        64 +
         a.sites.reduce((n, s) => n + s.design.parts.length, 0)
     );
     this.shadows.frustumCulled = false;

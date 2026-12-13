@@ -43,7 +43,10 @@ export class MagnetSystem {
     );
   }
   get range() {
-    return config.range + (config.chargedRange - config.range) * this.boost;
+    return (
+      (config.range + (config.chargedRange - config.range) * this.boost) *
+      (this.shield?.session.run?.jammed ? 0.8 : 1)
+    );
   }
   get charge() {
     return Math.max(this.heavyTime, this.chargeTime) / config.chargeMax;
@@ -134,6 +137,7 @@ export class MagnetSystem {
     if (m.slot >= 0 || !m.magnetic || !m.durability) return;
     m.fallingUntil = 0;
     this.shield?.session.environment?.recycle(m);
+    this.shield?.session.run?.collect(m);
     if (this.shield?.session.titan?.recommend)
       this.shield.session.titan.cue('salvage', m.body.position);
     m.enhanced = false;

@@ -123,12 +123,17 @@ export class DamageSystem {
   hurt(raw: number, source: Vec3, force: number) {
     const s = this.session,
       p = s.player;
-    if (p.hp <= 0 || p.invulnerableFor > 0) return false;
+    if (p.hp <= 0 || p.invulnerableFor > 0 || (s.run && !s.run.active))
+      return false;
     raw = s.titan.weapon.protect(raw, source);
     const amount = Math.max(
       1,
-      Math.round(raw * difficulty[this.level].damage - rules.defense)
+      Math.round(
+        raw * (s.run?.plan.damage ?? difficulty[this.level].damage) -
+          rules.defense
+      )
     );
+    if (s.run) s.run.stats.taken += Math.min(p.hp, amount);
     p.hp = Math.max(0, p.hp - amount);
     p.invulnerableFor = rules.immune;
     const v = p.body.position.vsub(source);
@@ -236,6 +241,12 @@ export class DamageSystem {
       if (e.state === 'RECOVER') factor *= 1.5;
       if (mass >= 35 || credit?.depth) factor *= 1.2;
     }
+    if (e.traits.includes('REINFORCED')) {
+      if (e.kind !== 'titan')
+        e.armor = Math.max(0, e.armor - Math.round(armorHit));
+      if (rear || e.state === 'RECOVER') factor *= 1.3;
+      else if (e.armor) factor *= mass >= 25 ? 0.55 : 0.75;
+    }
     if (e.kind === 'scout' && mass < 5) factor *= 1.25;
     if (e.kind === 'striker' && side && e.state === 'ATTACK') factor *= 1.3;
     const amount = Math.min(
@@ -244,6 +255,8 @@ export class DamageSystem {
       Math.max(1, Math.round(raw * Math.min(2, factor) * decay))
     );
     e.hp -= amount;
+    e.lastDamage = s.time;
+    if (s.run && credit) s.run.stats.dealt += amount;
     e.flash = 0.2;
     const heavy = mass >= 25 || raw > 60 || credit?.enhanced === true;
     const stagger =
@@ -282,6 +295,8 @@ export class DamageSystem {
         this.lastMode = -1;
       }
       this.combo++;
+      if (this.combo % 5 === 0 && s.run)
+        s.run.rewards.grant('combo-' + s.time, Math.min(150, this.combo * 5));
       this.peak = Math.max(this.peak, this.combo);
       this.expires = s.time + rules.comboWindow;
       const varied = this.lastMode >= 0 && this.lastMode !== credit.mode;
@@ -314,6 +329,7 @@ export class DamageSystem {
     }
     if (!e.alive) {
       this.kills++;
+      s.run?.defeated(e, credit);
       e.enter('DEAD');
       e.body.collisionFilterMask = 0;
       e.body.velocity.setZero();

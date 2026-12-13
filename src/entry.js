@@ -3,8 +3,12 @@ import { startTraining } from './training/GameManager.ts';
 
 import { chooseBattle } from './training/combat/CombatView.ts';
 const mode = new URLSearchParams(location.search).get('mode');
-if (mode === 'combat') {
+import { setup, testLinks } from './training/progression/Setup.ts';
+if (mode === 'campaign' || mode === 'endless') {
+  setup(mode,startTraining);
+} else if (mode === 'combat') {
   chooseBattle(startTraining);
+  testLinks();
 } else if (mode === 'training') {
   startTraining();
 } else {

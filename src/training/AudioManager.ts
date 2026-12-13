@@ -103,6 +103,75 @@ export class AudioManager {
   volume = 0.32;
   muted = false;
   last = -1;
+  beat = 0;
+  bar = 0;
+  theme = 'MENU';
+  note(hz: number, duration: number, volume: number, delay = 0) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || this.muted || this.voices >= 18) return;
+    this.voices++;
+    const osc = c.createOscillator(),
+      gain = c.createGain(),
+      t = c.currentTime + delay;
+    osc.type = 'triangle';
+    osc.frequency.value = hz;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume, t + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain).connect(this.master!);
+    osc.start(t);
+    osc.stop(t + duration + 0.01);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+      this.voices--;
+    };
+  }
+  signal(name: string) {
+    const pitches: Record<string, number[]> = {
+      start: [220, 440],
+      elite: [146, 155, 146],
+      mission: [330, 494],
+      reinforce: [180, 180],
+      timer: [740, 740],
+      missionClear: [392, 494],
+      clear: [294, 440, 587],
+      stage: [392, 494, 587, 784],
+      record: [880, 1175],
+      win: [330, 392, 494, 660, 784],
+      loss: [196, 165, 123, 82],
+    };
+    pitches[name]?.forEach((p, i) => this.note(p, 0.32, 0.14, i * 0.115));
+  }
+  music(theme: string) {
+    const c = this.ctx;
+    if (!c || this.muted || (c.currentTime < this.beat && theme === this.theme))
+      return;
+    const styles: Record<string, number[]> = {
+      MENU: [110, 0.72, 1],
+      PREPARATION: [82, 0.48, 1],
+      WAVE_START: [98, 0.29, 2],
+      NORMAL_COMBAT: [73, 0.26, 2],
+      INTENSE_COMBAT: [73, 0.19, 3],
+      ELITE_COMBAT: [65, 0.21, 3],
+      BOSS_COMBAT: [55, 0.165, 4],
+      INTERMISSION: [110, 0.54, 1],
+      VICTORY: [147, 0.37, 2],
+      GAME_OVER: [65, 0.67, 1],
+    };
+    const [root, period, layers] = styles[theme];
+    this.theme = theme;
+    this.beat = c.currentTime + period;
+    const i = this.bar++ % 8;
+    this.note(
+      root * [1, 1, 1.5, 1, 1.19, 1, 1.5, 1.78][i],
+      period * 1.6,
+      0.055
+    );
+    if (layers >= 2 && i % 2 === 0) this.note(root * 0.5, 0.18, 0.12);
+    if (layers >= 3) this.note(root * (i % 3 ? 3 : 4), 0.09, 0.024, 0.07);
+    if (layers >= 4 && i % 4 === 3) this.note(root * 2.12, 0.33, 0.065);
+  }
   async unlock() {
     if (!this.ctx) {
       this.ctx = new AudioContext();

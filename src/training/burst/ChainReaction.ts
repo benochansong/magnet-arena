@@ -59,6 +59,19 @@ export class ChainReaction {
     mass: number
   ) {
     const { s, rules } = this.manager;
+    const volatile = e.traits.includes('VOLATILE CORE');
+    if (volatile && (!credit?.root || credit.until <= s.time)) {
+      const root = this.root();
+      credit = {
+        root,
+        until: root.until,
+        depth: 0,
+        mode: 5,
+        air: false,
+        counter: false,
+        fast: false,
+      };
+    }
     if (this.used.has(e.id) || !credit || credit.until <= s.time) return;
     const root = credit.root;
     if (
@@ -83,8 +96,8 @@ export class ChainReaction {
     const pos = e.pos.clone();
     this.pending.push({
       pos,
-      radius,
-      damage: power * rules.coreScale,
+      radius: radius * (volatile ? 1.35 : 1),
+      damage: power * rules.coreScale * (volatile ? 1.6 : 1),
       due: s.time + rules.coreDelay,
       credit: { ...credit, depth: credit.depth + 1, source: 'core' },
     });

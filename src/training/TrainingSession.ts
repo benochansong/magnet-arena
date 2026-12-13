@@ -12,7 +12,9 @@ import { DestructionManager } from './destruction/DestructionManager.ts';
 import { layout } from './destruction/DestructionConfig.ts';
 import { TitanAssembly } from './titan/TitanAssembly.ts';
 import type { TitanRules } from './titan/AssemblyConfig.ts';
+import type { SurvivalRun } from './progression/SurvivalRun.ts';
 export class TrainingSession {
+  run?: SurvivalRun;
   titan: TitanAssembly;
   environment?: DestructionManager;
   burst: BurstManager;

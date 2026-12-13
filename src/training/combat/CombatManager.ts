@@ -17,6 +17,7 @@ export type BattleOptions = {
   scenario: number;
   level: Difficulty;
   stress?: boolean;
+  progression?: boolean;
 };
 export class CombatManager {
   s: TrainingSession;
@@ -36,12 +37,18 @@ export class CombatManager {
       s.titan.weapon.golem?.intercept(from, to, power, limit) ||
       s.shield.collision.projectile(from, to, power, limit);
     this.damage = new DamageSystem(s, options.level);
+    if (options.progression) return;
     const counts = scenarios[options.scenario].counts;
     const roster = Object.entries(counts).flatMap(([k, n]) =>
       Array<Kind>(n).fill(k as Kind)
     );
     if (options.stress) roster.push(...roster);
     for (const kind of roster.slice(0, rules.maxBots)) this.spawn(kind);
+  }
+  add(e: Enemy) {
+    this.enemies.push(e);
+    this.damage.bind(e);
+    this.s.arena.physics.world.addBody(e.body);
   }
   spawn(kind: Kind) {
     const spec = units[kind],
@@ -74,9 +81,7 @@ export class CombatManager {
       e.volatileCore =
         [16, 22].includes(this.options.scenario) ||
         (this.options.scenario === 18 && id % 3 === 1);
-      this.enemies.push(e);
-      this.damage.bind(e);
-      this.s.arena.physics.world.addBody(e.body);
+      this.add(e);
       return;
     }
     throw Error('No free spawn location for ' + kind);
@@ -89,7 +94,8 @@ export class CombatManager {
     return this.enemies.length - this.damage.kills;
   }
   get level() {
-    return difficulty[this.options.level];
+    const base = difficulty[this.options.level];
+    return this.s.run ? { ...base, interval: 1 } : base;
   }
   canAttack(e: Enemy) {
     let active = 0;
@@ -107,9 +113,10 @@ export class CombatManager {
   decide(e: Enemy) {
     const w = this.s.titan.weapon;
     const target =
-        e.kind === 'gunner' && e.id % 2 === 0 && w.golem && this.s.titan.online
+        this.s.run?.target(e) ??
+        (e.kind === 'gunner' && e.id % 2 === 0 && w.golem && this.s.titan.online
           ? w.center
-          : this.s.player.body.position,
+          : this.s.player.body.position),
       delta = target.vsub(e.pos);
     delta.y = 0;
     const d = Math.max(0.01, delta.length());
@@ -186,10 +193,15 @@ export class CombatManager {
             (gun.pos.z - e.pos.z) * delta.x - (gun.pos.x - e.pos.x) * delta.z
           ) * 0.35;
     } else if (d < e.spec.radius + 1) forward = 0;
+    if (e.swift && d < 12) {
+      side += sign * 0.45;
+      if (this.s.time - e.lastAttack < 1) forward = -0.85;
+    }
     this.nav.steer(e, this.enemies, target, side, forward);
   }
   attack(e: Enemy, dt: number) {
-    const p = this.s.player.body.position,
+    const core = this.s.run?.target(e),
+      p = core ?? this.s.player.body.position,
       delta = p.vsub(e.origin),
       dist = Math.hypot(delta.x, delta.z);
     if (e.kind === 'drone') {
@@ -217,15 +229,18 @@ export class CombatManager {
         this.nav.visible(e.origin, p) &&
         Math.abs(delta.y) < (e.slam ? 0.99 : 1.65)
       ) {
-        const damage = e.slam
-          ? rules.slamDamage
-          : this.s.shield.collision.melee(e);
-        if (damage > 0)
-          this.damage.hurt(
-            damage,
-            e.origin,
-            e.kind === 'guard' || e.kind === 'titan' ? 8 : 2
-          );
+        if (core) this.s.run!.damageCore(e.spec.damage);
+        else {
+          const damage = e.slam
+            ? rules.slamDamage
+            : this.s.shield.collision.melee(e);
+          if (damage > 0)
+            this.damage.hurt(
+              damage,
+              e.origin,
+              e.kind === 'guard' || e.kind === 'titan' ? 8 : 2
+            );
+        }
       }
       if (e.slam) {
         this.emit(e, 'slam');
@@ -247,7 +262,12 @@ export class CombatManager {
       v = e.body.velocity;
     if (e.credit && e.credit.until < s.time) e.credit = undefined;
     e.timer = Math.max(0, e.timer - dt);
-    e.cooldown -= dt;
+    e.cooldown -= dt * (e.commanded ? 1.25 : 1);
+    if (e.regen > 0 && e.hp < e.spec.hp && s.time - e.lastDamage > 4) {
+      e.hp++;
+      e.regen--;
+      e.lastDamage = s.time - 3.8;
+    }
     e.stability -= dt;
     e.flash = Math.max(0, e.flash - dt);
     if (e.kind === 'drone') {
@@ -282,6 +302,8 @@ export class CombatManager {
             : e.spec.interval * this.level.interval;
         e.burst = 0;
         e.chargeScale = 1;
+        e.lastAttack = s.time;
+        s.run?.attacked(e);
         if (e.kind === 'striker') this.emit(e, 'rush');
         this.attack(e, dt);
       }
@@ -356,6 +378,7 @@ export class CombatManager {
         const v = e.body.velocity;
         if (v.length() > 19) v.scale(19 / v.length(), v);
       }
+    if (this.options.progression) return;
     const settling =
       this.s.burst.chain.pending.length ||
       this.s.burst.waves.some((w) => w.mode === 5);

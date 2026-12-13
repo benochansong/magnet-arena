@@ -66,8 +66,9 @@ function paintState(){
   controls.clear();acc=0;
   if(state==='menu'){
     set('eyebrow','FOUNDRY PROTOCOL');title('MAGNET','ARENA');set('subtitle','자력의 지배자');
-    set('description','금속을 끌어당겨 방패로 쓰고, 적에게 되쏘세요. 제련소의 여섯 웨이브를 버텨 마지막 코어를 무너뜨리세요.');
-    label(primary,'아레나 진입');primary.onclick=newRun;
+    root.dataset.progress='MAIN_MENU';
+    set('description','철판을 뜯어 방패를 만들고, 로봇 잔해를 모아 거대 무기를 조립하세요.');
+    label(primary,'클래식 아레나 진입');primary.onclick=newRun;
   } else if(state==='pause'){
     set('eyebrow','OPERATION HOLD');title('일시정지');set('subtitle','아레나가 멈췄습니다');
     set('description','계속하거나 처음부터 다시 도전할 수 있습니다. Esc로도 돌아갈 수 있습니다.');

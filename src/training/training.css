@@ -728,3 +728,244 @@
     top: 54px;
   }
 }
+
+#sheet #guide {
+  grid-template-columns: 1fr 1fr;
+}
+#guide a {
+  background: linear-gradient(120deg, #63f4cf, #51cabb);
+  padding: 16px;
+  color: #09262a;
+  text-decoration: none;
+  display: block;
+  font: 900 18px var(--mono);
+  border: 1px solid var(--mint);
+}
+#guide a + a {
+  background: #1b323a;
+  color: #e1faff;
+  border-color: #527681;
+}
+#guide a:hover {
+  filter: brightness(1.2);
+}
+#guide a span {
+  float: right;
+  font-size: 18px;
+}
+#guide a small {
+  font: 600 12px var(--sans);
+  color: inherit;
+  margin-top: 5px;
+}
+#sheet[data-state='menu'] #primary {
+  background: #132527;
+  color: #cbdbdd;
+  border-color: #365058;
+  font-size: 12px;
+}
+.trials,
+#levels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#levels {
+  grid-template-columns: repeat(4, 1fr);
+}
+#levels button {
+  padding: 13px 5px;
+}
+#levels button[aria-pressed='true'] {
+  color: #102824;
+  background: var(--mint);
+}
+.trials a,
+.run-card a {
+  text-decoration: none;
+}
+.run-card {
+  width: min(680px, 94vw);
+  padding: clamp(16px, 3vw, 36px) !important;
+  background: linear-gradient(145deg, #152d32fa, #09161dfc);
+  border: 1px solid #416067;
+  border-top: 3px solid var(--mint);
+  box-shadow: 0 22px 80px #0008;
+}
+.run-card small {
+  display: block;
+  letter-spacing: 0.13em;
+  color: var(--mint);
+  font: 700 12px var(--mono);
+  margin: 28px 0 8px;
+}
+.run-card h1 {
+  font: 900 clamp(22px, 4vw, 44px) / 1 var(--mono);
+  letter-spacing: -0.055em;
+  margin: 12px 0;
+}
+.run-card p,
+.run-card details {
+  font: 500 14px/1.85 var(--sans);
+  color: #cededf;
+}
+.run-card summary {
+  cursor: pointer;
+  color: var(--mint);
+}
+.run-card .actions {
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.run-card .actions a {
+  display: flex;
+  align-items: center;
+}
+#local-best {
+  padding: 13px;
+  border-left: 2px solid var(--mint);
+  background: #07191f;
+  font: 600 13px var(--mono);
+  color: #84decf;
+}
+#jump {
+  width: 75px;
+  padding: 6px;
+}
+.survival #battle-info {
+  display: none;
+}
+.survival #rank {
+  top: 144px;
+}
+.survival #hazard {
+  top: 23%;
+}
+.survival .train-score {
+  margin-left: auto;
+  margin-right: 16px;
+}
+#wave-hud,
+#brief,
+#run-debug {
+  position: absolute;
+  pointer-events: none;
+  text-align: center;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  top: 14px;
+  font: 700 13px/1.65 var(--mono);
+  text-shadow: 0 2px 4px #000;
+  max-width: 94vw;
+  width: max-content;
+}
+#wave-line {
+  color: var(--mint);
+  letter-spacing: 0.055em;
+}
+#objective {
+  font: 600 12px/1.9 var(--sans);
+  background: #081a20bc;
+  padding: 0 12px;
+}
+#leader {
+  background: #3c2326f0;
+  margin-top: 4px;
+  padding-top: 2px;
+  color: #ffdfb9;
+}
+#leader i {
+  display: block;
+  height: 5px;
+  background: #ffa15f;
+}
+#dispatch:not(:empty) {
+  background: #251817dc;
+  color: var(--gold);
+  padding: 4px 10px;
+}
+#brief {
+  top: 21%;
+  padding: 13px 24px;
+  background: linear-gradient(90deg, #07151ab3, #071a21f5, #07151ab3);
+  border-block: 1px solid #81e5d080;
+}
+#brief b,
+#brief span,
+#brief small {
+  display: block;
+}
+#brief b {
+  letter-spacing: 0.14em;
+  color: var(--mint);
+}
+#brief span {
+  font-size: clamp(15px, 2vw, 25px);
+}
+#brief small {
+  font: 600 12px/1.65 var(--sans);
+  color: #b6cace;
+}
+#brief button {
+  pointer-events: auto;
+  margin-top: 8px;
+  color: var(--mint);
+}
+#run-debug {
+  font-size: 10px;
+  top: auto;
+  bottom: 136px;
+  background: #001219cf;
+}
+#outcome {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  background: #061318ba;
+  padding-block: 12px;
+}
+.run-grade {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font: 700 18px/1.4 var(--mono);
+  color: var(--mint);
+}
+.run-grade strong {
+  font-size: 50px;
+  color: var(--gold);
+}
+@media (max-width: 900px) {
+  #wave-hud {
+    top: 57px;
+    font-size: 11px;
+  }
+  #objective {
+    font-size: 10px;
+  }
+  #brief {
+    top: 26%;
+  }
+  .survival #rank {
+    top: 32%;
+  }
+}
+@media (max-width: 540px) {
+  #levels {
+    grid-template-columns: 1fr 1fr;
+  }
+  #guide a {
+    padding: 10px;
+    font-size: 14px;
+  }
+  #guide a small {
+    font-size: 10px;
+  }
+  #sheet .actions {
+    flex-wrap: wrap;
+  }
+}

@@ -15,7 +15,10 @@ import { config } from './GameConfig.ts';
 import { TrainingSession } from './TrainingSession.ts';
 import { CombatView } from './combat/CombatView.ts';
 import type { BattleOptions } from './combat/CombatManager.ts';
-export function startTraining(options?: BattleOptions) {
+import { SurvivalRun } from './progression/SurvivalRun.ts';
+import type { Settings } from './progression/Campaign.ts';
+import { RunView } from './progression/RunView.ts';
+export function startTraining(options?: BattleOptions, settings?: Settings) {
   const ui = new UIManager(),
     canvas = el<HTMLCanvasElement>('arena');
   let scene: SceneManager;
@@ -40,8 +43,10 @@ export function startTraining(options?: BattleOptions) {
   const titan = new TitanView(scene.scene);
   const guard = new ShieldView(scene.scene);
   const burst = new BurstView(scene.scene);
-  const battle = options ? new CombatView(scene) : undefined;
-  let session = new TrainingSession(count, options),
+  const battle = options || settings ? new CombatView(scene) : undefined;
+  let run = settings ? new SurvivalRun(settings) : undefined;
+  const hud = run ? new RunView(scene.scene, () => run!) : undefined;
+  let session = run?.session ?? new TrainingSession(count, options),
     paused = false,
     acc = 0,
     last = performance.now(),
@@ -64,8 +69,9 @@ export function startTraining(options?: BattleOptions) {
   }
   bind();
   function pause() {
-    if (session.combat?.result) return;
+    if (session.combat?.result || run?.over) return;
     paused = !paused;
+    run?.pause(paused);
     input.clear();
     session.field.cancel();
     session.titan.pause();
@@ -94,7 +100,15 @@ export function startTraining(options?: BattleOptions) {
     session.environment?.dispose();
     audio.lastPlayed.clear();
     session.arena.physics.dispose();
-    session = new TrainingSession(count, options);
+    run = settings ? new SurvivalRun(settings) : undefined;
+    session = run?.session ?? new TrainingSession(count, options);
+    if (hud) {
+      hud.done = false;
+      hud.last = -1;
+      hud.state = '';
+      el('outcome').hidden = true;
+      paused = true;
+    }
     el('resume').hidden = false;
     el('settings').querySelector('h1')!.textContent = '일시정지';
     bind();
@@ -115,7 +129,30 @@ export function startTraining(options?: BattleOptions) {
   const unlock = () => {
     void audio.unlock().catch(() => {});
   };
-  if (options) unlock();
+  if (hud) {
+    const prefs = hud.records.prefs;
+    const inputOf = (id: string) => el<HTMLInputElement>(id);
+    inputOf('volume').value = String(prefs.volume);
+    audio.volume = prefs.volume / 100;
+    inputOf('muted').checked = audio.muted = prefs.muted;
+    inputOf('shake').checked = shake = shake && prefs.shake;
+    inputOf('flash').checked = battle!.flash = prefs.flash;
+    inputOf('aim-help').checked = assist.enabled = prefs.aim;
+    inputOf('show-fps').checked = prefs.fps;
+    el('fps').hidden = !prefs.fps;
+    el('settings').addEventListener('change', () => {
+      hud.records.prefs = {
+        volume: Number(inputOf('volume').value),
+        muted: inputOf('muted').checked,
+        shake: inputOf('shake').checked,
+        flash: inputOf('flash').checked,
+        aim: inputOf('aim-help').checked,
+        fps: inputOf('show-fps').checked,
+      };
+      hud.records.write();
+    });
+  }
+  if (options || run) unlock();
   window.addEventListener('pointerdown', unlock, { once: true });
   window.addEventListener('keydown', unlock, { once: true });
   window.addEventListener('blur', () => {
@@ -145,8 +182,24 @@ export function startTraining(options?: BattleOptions) {
     while (acc >= config.step) {
       const command = input.sample(aim, assist.selected?.id);
       command.part = part;
-      session.step(command);
+      if (run) run.step(command);
+      else session.step(command);
       acc -= config.step;
+      if (run && session !== run.session) {
+        session = run.session;
+        input.clear();
+        acc = 0;
+        bind();
+        scene.camera.update(0, 3, 1);
+        requestAnimationFrame(frame);
+        return;
+      }
+      if (run?.over) {
+        paused = true;
+        input.clear();
+        acc = 0;
+        break;
+      }
       if (combat?.result) {
         paused = true;
         input.clear();
@@ -262,6 +315,7 @@ export function startTraining(options?: BattleOptions) {
     titan.draw(session.titan, input, burst.rich);
     guard.draw();
     burst.draw();
+    if (hud && run) hud.draw(run, audio);
     scene.renderer.render(scene.scene, scene.camera.camera);
     requestAnimationFrame(frame);
   }

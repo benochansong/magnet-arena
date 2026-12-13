@@ -161,3 +161,9 @@ Windows Chrome, AMD Radeon 880M, ANGLE D3D11, 개발 서버 1280×800, 동적 �
 ## 2026-12-13 · 08 TITAN ASSEMBLY
 
 실제 포획 금속으로 망치, 철구, 검, 주먹, 가속포, 골렘, 회오리, 장갑을 조립한다. T 선택 및 원형 메뉴, R 조립·분해, 우클릭 공격·명령, 전투 26~33과 설계도 HUD를 추가했다. 방어막 재료와 환경 부품의 소유권, 분해 후 질량·내구도, 고속 이동과 폭발, 점수 및 환경 파괴를 연결했다. 강화 여부가 없는 폭발의 점수 오류와 조립 충격파 색상 누락에 따른 화면 정지를 수정했다. 최종 Node 99건, 브라우저 35건, 타입 검사 및 빌드가 통과했다. [8단계 측정 결과와 미검증 항목](PHASE_08_TEST_REPORT.md)을 기록했다.
+
+## 2026-12-13 · Phase 09 SURVIVAL WAR
+
+기존 TrainingSession을 이용해 25웨이브 캠페인과 무한 생존을 연결했다. src/training/progression의 Campaign, SurvivalRun, WaveDirector, Stats, Records, Setup, RunView에 편성, 상태, 생성과 복구, 보상, 통계, 저장, 화면을 구현했다. CombatManager의 단판 종료 판정을 분리하고 CombatView에서 증원 로봇과 장비를 추가·정리한다. AudioManager에서 Web Audio 음악의 박자와 레이어를 전환한다.
+
+[진행 규칙](CAMPAIGN_SYSTEM.md)과 [테스트 결과](PHASE_09_TEST_REPORT.md)에 재현 방법, 임시 콘텐츠, 조정 내역과 성능 한계를 기록했다. 가속 캠페인 25파와 무한 51파를 통과했다. 조작만 쓰는 NORMAL 자동 전투는 9파에서 종료됐다.
