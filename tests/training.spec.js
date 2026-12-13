@@ -69,7 +69,9 @@ test('precision pick, mode keys, trajectory, heavy charge and paused input', asy
   await expect(page.locator('#count')).toHaveText('0 / 8');
   await page.keyboard.press('KeyG');
   await expect(page.locator('#pull-mode')).toHaveText('정밀 인력');
-  await expect.poll(() => page.evaluate(() => trainingQA.session.arena.metals[2].state)).toBe('SLEEPING');
+  await expect
+    .poll(() => page.evaluate(() => trainingQA.session.arena.metals[2].state))
+    .toBe('SLEEPING');
   const point = await page.evaluate(() => {
     const q = trainingQA,
       m = q.session.arena.metals[2],
@@ -129,6 +131,9 @@ for (const count of [48, 112])
       await expect(page.locator('#count')).toHaveText('0 / 8');
       await page.mouse.move(500, 400);
       await page.mouse.down();
+      await page.keyboard.down('KeyF');
+      await page.keyboard.down('KeyD');
+      await page.keyboard.press('Space');
       const metrics = await page.evaluate(async () => {
         const durations = [];
         let previous = await new Promise(requestAnimationFrame);
@@ -149,6 +154,8 @@ for (const count of [48, 112])
             .length,
         };
       });
+      await page.keyboard.up('KeyD');
+      await page.keyboard.up('KeyF');
       await page.mouse.up();
       expect(metrics.metals).toBe(count);
       for (let i = 0; i < 4; i++) {

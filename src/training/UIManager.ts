@@ -30,7 +30,7 @@ export class UIManager {
     <section id="training-guide"><b id="pull-mode"></b><br>G 전환 · 1–5 발사 모드</section><small id="fps" hidden></small></footer>
     <section id="settings" hidden><div><h1>시험장 일시정지</h1><p>주변 금속을 끌어당긴 뒤 표적을 조준해 발사하세요.</p>
     <label><input id="muted" type="checkbox"> 음소거</label><label>음량 <input type="range" min="0" max="100" value="32" id="volume"></label>
-    <p>WASD 이동 · 좌클릭 유지 인력 · 우클릭 발사<br>G 인력 전환 · 1–5 공격 선택 · 중량 발사는 우클릭 충전 후 놓기</p>
+    <p>WASD 이동 · 좌클릭 유지 인력 · 우클릭 발사<br>G 인력 전환 · 1–5 공격 선택 · 중량 발사는 우클릭 충전 후 놓기<br>F 질주 · Shift 견인 · Space 견인 취소 또는 회피 · C 도약</p>
     <label><input id="aim-help" type="checkbox" checked> 예상 궤적</label><label><input id="shake" type="checkbox" checked> 카메라 흔들림</label>
     <label><input id="show-fps" type="checkbox"> FPS 표시</label><div class="actions"><button id="resume" class="primary">계속하기</button><button class="chip" id="restart">시험장 초기화</button><a class="chip" href="?">메인 메뉴</a></div></div></section></main>`;
     el('fire-modes').innerHTML = attacks
@@ -57,6 +57,10 @@ export class UIManager {
     this.messageTime = 0;
   }
   cue(e: Cue) {
+    if (e.type === 'denied') {
+      set('message', '이동 조건을 확인하세요');
+      this.messageTime = 0.6;
+    }
     if (e.type === 'empty' || e.type === 'hit' || e.type === 'overheat') {
       set(
         'message',

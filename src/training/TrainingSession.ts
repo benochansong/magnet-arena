@@ -18,10 +18,12 @@ export class TrainingSession {
     const dt = config.step;
     this.time += dt;
     this.collisions.time = this.time;
-    this.player.move(input, dt);
+    this.player.move(input, dt, this.arena, this.field, this.collisions);
     this.field.update(input, this.player, this.arena, this.collisions, dt);
     this.arena.moveTargets(this.time, dt);
     this.arena.constrain();
     this.arena.physics.world.step(dt);
+    this.player.afterStep(this.arena, this.collisions);
+    this.arena.course.update(this.player.body.position, this.time);
   }
 }

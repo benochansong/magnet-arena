@@ -1,5 +1,19 @@
 import type { Cue } from './CollisionSystem.ts';
+const tones: Partial<Record<Cue['type'], number>> = {
+  tether: 520,
+  boost: 134,
+  jump: 275,
+  land: 95,
+  bump: 82,
+  ready: 840,
+  denied: 164,
+  step: 182,
+  run: 226,
+};
 export class AudioManager {
+  wind?: GainNode;
+  air?: OscillatorNode;
+  lastPlayed = new Map<string, number>();
   ctx?: AudioContext;
   master?: GainNode;
   hum?: GainNode;
@@ -25,13 +39,25 @@ export class AudioManager {
       this.hum.gain.value = 0;
       this.field.connect(this.hum).connect(this.master);
       this.field.start();
+      this.wind = this.ctx.createGain();
+      this.wind.gain.value = 0;
+      this.air = this.ctx.createOscillator();
+      this.air.type = 'triangle';
+      this.air.connect(this.wind).connect(this.master);
+      this.air.start();
     }
     await this.ctx.resume();
     this.update(false);
   }
-  update(pull: boolean, charge = 0) {
+  update(pull: boolean, charge = 0, speed = 0, airborne = false) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    this.wind!.gain.setTargetAtTime(
+      Math.max(0, speed - 8) * 0.003 + (airborne ? 0.02 : 0),
+      t,
+      0.08
+    );
+    this.air!.frequency.setTargetAtTime(65 + speed * 6, t, 0.06);
     this.master!.gain.setTargetAtTime(this.muted ? 0 : this.volume, t, 0.03);
     this.hum!.gain.setTargetAtTime(pull ? 0.09 + charge * 0.05 : 0, t, 0.06);
     this.field!.frequency.setTargetAtTime(110 + charge * 150, t, 0.07);
@@ -45,8 +71,11 @@ export class AudioManager {
     const o = c.createOscillator(),
       g = c.createGain(),
       heavy = (e.mass ?? 1) > 24;
+    if (t - (this.lastPlayed.get(e.type) ?? -1) < 0.075) return;
+    this.lastPlayed.set(e.type, t);
     const pitch =
-      e.type === 'overheat'
+      tones[e.type] ??
+      (e.type === 'overheat'
         ? 220
         : e.type === 'empty'
           ? 630
@@ -56,12 +85,15 @@ export class AudioManager {
               : 490
             : e.type === 'shot'
               ? (heavy ? 135 : 340) / (e.strength ?? 1)
-              : 760;
+              : 760);
     const duration = heavy ? 0.23 : 0.12;
     o.type = e.type === 'empty' ? 'square' : 'triangle';
     o.frequency.setValueAtTime(pitch, t);
-    o.frequency.exponentialRampToValueAtTime(pitch * 0.24, t + duration);
-    g.gain.setValueAtTime(0.21, t);
+    o.frequency.exponentialRampToValueAtTime(
+      pitch * (e.type === 'tether' || e.type === 'jump' ? 1.8 : 0.24),
+      t + duration
+    );
+    g.gain.setValueAtTime(tones[e.type] ? 0.08 : 0.21, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + duration);
     o.connect(g).connect(this.master!);
     o.start();

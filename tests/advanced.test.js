@@ -64,8 +64,11 @@ test('mass pull range, maximum charge, heavy capture and individual/total limits
   const s = new TrainingSession(),
     engine = s.arena.metals[13],
     container = s.arena.metals[15];
-  for (const m of s.arena.metals)
-    move(m, 20 + (m.id % 6), 2, 16 + Math.floor(m.id / 6));
+  // Isolate these bodies. Stacking the rest against the course generates stray impacts.
+  for (const m of s.arena.metals) {
+    if (m !== engine && m !== container) s.arena.physics.world.removeBody(m.body);
+  }
+  s.arena.metals = [engine, container];
   move(engine, 14, 1, 3);
   move(container, 4, 2, 5);
   tick(s, { cycle: true });

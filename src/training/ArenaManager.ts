@@ -2,6 +2,7 @@ import { Body, Vec3 } from 'cannon-es';
 import { box, catalog, config, targets } from './GameConfig.ts';
 import { PhysicsWorld } from './PhysicsWorld.ts';
 import { MetalObject } from './MetalObject.ts';
+import { Course } from './Course.ts';
 export interface Target {
   name: string;
   body: Body;
@@ -14,6 +15,7 @@ export interface Target {
 }
 export class ArenaManager {
   physics = new PhysicsWorld();
+  course = new Course();
   metals: MetalObject[] = [];
   targets: Target[] = [];
   constructor(count = 48) {

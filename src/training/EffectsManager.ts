@@ -84,14 +84,30 @@ export class EffectsManager {
     });
   }
   cue(e: Cue) {
-    if (e.type === 'empty' || e.type === 'overheat') return;
+    if (['empty', 'overheat', 'denied', 'ready', 'step'].includes(e.type))
+      return;
+    const movement = [
+      'jump',
+      'land',
+      'boost',
+      'tether',
+      'bump',
+      'run',
+    ].includes(e.type);
     const b = this.bursts.find((b) => b.age >= 0.4);
     if (b) {
-      b.age = 0;
+      b.age = e.type === 'run' ? 0.38 : 0;
+      b.mesh.material.color.setHex(
+        e.type === 'tether' || e.type === 'jump' ? cyan : amber
+      );
       b.size =
         (e.type === 'shot' ? 2.3 : 1) +
         Math.min(3, (e.mass ?? 0) * 0.04) * (e.strength ?? 1);
-      b.mesh.position.set(e.x, 0.08, e.z);
+      b.mesh.position.set(
+        e.x,
+        movement ? Math.max(0.08, e.y - 0.45) : 0.08,
+        e.z
+      );
     }
     for (let i = 0; i < 4 + Math.min(18, (e.mass ?? 2) * 0.3); i++) {
       const s = this.sparks[this.nextSpark];
@@ -100,7 +116,7 @@ export class EffectsManager {
       s.y = e.y;
       s.z = e.z;
       s.vx = (Math.random() - 0.5) * 6;
-      s.vy = Math.random() * 4;
+      s.vy = Math.random() * (e.type === 'jump' ? -3 : 4);
       s.vz = (Math.random() - 0.5) * 6;
       s.life = 0.32;
     }
@@ -123,6 +139,22 @@ export class EffectsManager {
     this.reticle.scale.setScalar(0.42);
     let n = 0,
       d = 0;
+    if (p.route) {
+      const end = p.route.anchor.point;
+      for (let i = 0; i < 8; i++) {
+        const k = (time * 1.7 + i / 8) % 1;
+        this.colors.set([0.2, 1, 0.87], d);
+        this.dots.set(
+          [
+            origin.x + (end.x - origin.x) * k,
+            origin.y + 0.7 + (end.y - origin.y - 0.7) * k,
+            origin.z + (end.z - origin.z) * k,
+          ],
+          d
+        );
+        d += 3;
+      }
+    }
     this.outlines.forEach((b, i) => {
       const item = m.held[i];
       b.visible = !!item;

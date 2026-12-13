@@ -1,7 +1,6 @@
 import * as T from 'three';
 import {
   config,
-  posts,
   type Piece,
   box,
   cylinder,
@@ -10,6 +9,8 @@ import {
   orange,
 } from './GameConfig.ts';
 import { CameraController } from './CameraController.ts';
+import { structures } from './Course.ts';
+import type { MagnetSystem } from './MagnetSystem.ts';
 import type { ArenaManager } from './ArenaManager.ts';
 import type { PlayerController } from './PlayerController.ts';
 const dark = 0x243639,
@@ -117,6 +118,10 @@ export class SceneManager {
   renderer: T.WebGLRenderer;
   objects = new T.Group();
   operator = new T.Group();
+  upper = new T.Group();
+  lower = new T.Group();
+  arms: T.Group[] = [];
+  fixtures: T.Group[] = [];
   targets: T.Group[] = [];
   legs: T.Mesh[] = [];
   batches: { mesh: T.InstancedMesh; parts: T.Mesh[] }[] = [];
@@ -184,11 +189,34 @@ export class SceneManager {
         brace.rotation.z = 1.25;
       }
     }
-    for (const [x, z] of posts) {
-      part(env, box(1.6, 4, 1.6, iron, x, 2, z));
-      part(env, box(1.63, 0.42, 1.63, orange, x, 1, z));
-      part(env, box(0.48, 2.2, 1.62, glow, x, 2.6, z));
-      part(env, box(2.1, 0.36, 2.1, steel, x, 4, z));
+    for (const s of structures) {
+      const group = new T.Group();
+      this.fixtures.push(group);
+      this.scene.add(group);
+      group.position.set(s.x, s.y, s.z);
+      group.rotation.x = s.slope;
+      part(group, box(s.w, s.h, s.d, s.kind === '상자' ? orange : iron));
+      if (
+        s.kind === '턱' ||
+        s.kind === '경사로' ||
+        s.kind === '통로' ||
+        s.kind === '회전벽'
+      )
+        continue;
+      const cap = part(
+        group,
+        box(s.w * 0.8, 0.055, s.d * 0.68, glow, 0, s.h / 2)
+      );
+      cap.material = cap.material.clone();
+      part(group, box(s.w + 0.04, 0.18, s.d + 0.04, orange, 0, s.h * 0.25));
+      if (s.h > 1.5) {
+        for (const side of [-1, 1])
+          part(
+            group,
+            box(0.13, s.h, 0.14, steel, side * s.w * 0.42, 0, s.d * 0.5)
+          );
+        part(group, box(s.w * 0.24, s.h * 0.48, 0.06, glow, 0, 0, s.d * 0.5));
+      }
     }
     const batches = new Map<string, T.Mesh[]>();
     env.updateMatrixWorld(true);
@@ -210,17 +238,24 @@ export class SceneManager {
       this.scene.add(b);
     }
     env.removeFromParent();
-    const op = this.operator;
+    this.operator.add(this.upper, this.lower);
+    const op = this.upper;
     part(op, box(0.69, 0.69, 0.46, white, 0, 1.11));
     part(op, box(0.48, 0.43, 0.45, dark, 0, 1.66));
     part(op, box(0.41, 0.1, 0.05, glow, 0, 1.7, 0.23));
     part(op, cylinder(0.45, 0.6, iron, 0, 1.18, -0.32));
     part(op, box(0.29, 0.38, 0.06, glow, 0, 1.21, -0.55));
     for (const s of [-1, 1]) {
-      this.legs.push(part(op, box(0.26, 0.65, 0.34, dark, s * 0.2, 0.42)));
-      part(op, box(0.29, 0.48, 0.38, steel, s * 0.49, 1.2));
-      part(op, box(0.33, 0.3, 0.45, iron, s * 0.49, 0.96, 0.18));
-      part(op, box(0.23, 0.1, 0.35, glow, s * 0.49, 1.11, 0.2));
+      this.legs.push(
+        part(this.lower, box(0.26, 0.65, 0.34, dark, s * 0.2, 0.42))
+      );
+      const arm = new T.Group();
+      arm.position.set(s * 0.49, 1.35, 0);
+      op.add(arm);
+      this.arms.push(arm);
+      part(arm, box(0.29, 0.48, 0.38, steel, 0, -0.15));
+      part(arm, box(0.33, 0.3, 0.45, iron, 0, -0.39, 0.18));
+      part(arm, box(0.23, 0.1, 0.35, glow, 0, -0.24, 0.2));
     }
     this.resize();
     this.camera.update(0, 3, 1);
@@ -291,7 +326,12 @@ export class SceneManager {
       this.batches.push({ mesh, parts });
     }
   }
-  sync(a: ArenaManager, p: PlayerController, time: number) {
+  sync(
+    a: ArenaManager,
+    p: PlayerController,
+    time: number,
+    field: MagnetSystem
+  ) {
     for (const m of a.metals) {
       m.model!.position.copy(m.body.position);
       m.model!.quaternion.copy(m.body.quaternion);
@@ -321,10 +361,36 @@ export class SceneManager {
       }
       this.shadows.instanceMatrix.needsUpdate = true;
     }
-    this.operator.rotation.y = Math.atan2(p.facing.x, p.facing.z);
-    const stride =
-      Math.min(0.36, p.body.velocity.length() * 0.06) * Math.sin(time * 12);
-    this.legs[0].rotation.x = stride;
-    this.legs[1].rotation.x = -stride;
+    const v = p.body.velocity,
+      running = p.state === 'SPRINT',
+      landing = p.state === 'LANDING';
+    this.upper.rotation.y = Math.atan2(p.facing.x, p.facing.z);
+    this.lower.rotation.y =
+      p.speed > 0.2 ? Math.atan2(v.x, v.z) : this.upper.rotation.y;
+    const lean = p.fast ? 0.32 : running ? 0.15 : 0.045;
+    this.operator.rotation.x = (lean * v.z) / Math.max(1, p.speed);
+    this.operator.rotation.z = (-lean * v.x) / Math.max(1, p.speed);
+    this.upper.position.y = landing
+      ? -0.19
+      : p.state === 'STAGGER'
+        ? -0.12
+        : 0.022 * Math.sin(time * 4);
+    const stride = p.grounded
+      ? Math.min(0.58, p.speed * 0.065) * Math.sin(time * (running ? 18 : 12))
+      : 0.53;
+    const reach = field.chargingHeavy
+      ? 0.68
+      : field.pulling || field.cooldown > 0.18
+        ? 1.2
+        : p.fast
+          ? 0.55
+          : 0;
+    for (let i = 0; i < 2; i++) {
+      const swing = i ? stride : -stride;
+      this.legs[i].rotation.x = swing + (landing ? 0.4 : 0);
+      this.arms[i].rotation.x = reach ? -reach : swing * 0.64;
+      this.arms[i].rotation.z = (i ? 1 : -1) * (p.grounded ? 0.06 : 0.52);
+      this.arms[i].children[2].scale.y = running || p.fast ? 0.2 : 0.1;
+    }
   }
 }

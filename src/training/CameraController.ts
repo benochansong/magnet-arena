@@ -1,13 +1,37 @@
 import { PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
 export class CameraController {
-  camera = new PerspectiveCamera(46, 1, 0.1, 140);
+  zoom = true;
+  camera = new PerspectiveCamera(50, 1, 0.1, 140);
   focus = new Vector3(0, 0, 3);
   ray = new Raycaster();
   plane = new Plane(new Vector3(0, 1, 0), 0);
   point = new Vector3(0, 0, -7);
   shake = 0;
-  update(x: number, z: number, dt: number) {
-    this.focus.lerp(new Vector3(x, 0, z - 2), 1 - Math.exp(-7 * dt));
+  update(
+    x: number,
+    z: number,
+    dt: number,
+    player?: import('./PlayerController.ts').PlayerController
+  ) {
+    const v = player?.body.velocity,
+      lead = player?.fast ? 0.13 : 0.08;
+    const fov = this.zoom
+      ? player?.fast
+        ? 62
+        : player?.state === 'SPRINT'
+          ? 55
+          : 50
+      : 50;
+    this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-7 * dt));
+    this.camera.updateProjectionMatrix();
+    this.focus.lerp(
+      new Vector3(
+        x + (v?.x ?? 0) * lead,
+        ((player?.body.position.y ?? 0.55) - 0.55) * 0.55,
+        z - 2 + (v?.z ?? 0) * lead
+      ),
+      1 - Math.exp(-(player?.fast ? 11 : 8) * dt)
+    );
     this.shake = Math.max(0, this.shake - dt * 1.5);
     this.camera.position
       .copy(this.focus)

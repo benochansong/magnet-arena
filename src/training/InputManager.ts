@@ -2,6 +2,7 @@ import type { Command } from './PlayerController.ts';
 export class InputManager {
   pointer: { x: number; y: number } | null = null;
   keys = new Set<string>();
+  anchor?: number;
   left = false;
   right = false;
   queue: Partial<Command> = {};
@@ -20,6 +21,11 @@ export class InputManager {
       'ArrowDown',
       'ArrowRight',
       'KeyG',
+      'KeyF',
+      'KeyC',
+      'Space',
+      'ShiftLeft',
+      'ShiftRight',
       'Digit1',
       'Digit2',
       'Digit3',
@@ -38,6 +44,10 @@ export class InputManager {
       this.keys.add(e.code);
       if (e.repeat) return;
       if (e.code === 'KeyG') this.queue.cycle = true;
+      if (e.code === 'KeyC') this.queue.vault = true;
+      if (e.code === 'Space') this.queue.dash = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight')
+        this.queue.grapple = true;
       if (e.code.startsWith('Digit'))
         this.queue.attack = Number(e.code.slice(-1)) - 1;
     });
@@ -77,8 +87,10 @@ export class InputManager {
     const cmd = {
       aim,
       selected,
+      anchor: this.anchor,
       mx: key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
       mz: key('KeyS', 'ArrowDown') - key('KeyW', 'ArrowUp'),
+      sprint: this.keys.has('KeyF'),
       pull: this.left,
       right: this.right,
       ...this.queue,

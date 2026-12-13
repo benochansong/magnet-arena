@@ -189,3 +189,77 @@
     min-width: 82px;
   }
 }
+#mobility,
+#circuit,
+#anchors {
+  position: absolute;
+  pointer-events: none;
+  color: #bfdbd7;
+  font: 600 12px var(--mono);
+}
+#mobility {
+  left: 18px;
+  bottom: 20px;
+  padding: 12px 14px;
+  width: 184px;
+  background: #0c1b20e3;
+  border-left: 2px solid var(--mint);
+}
+#mobility strong,
+#mobility span {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--mint);
+}
+#mobility div {
+  line-height: 24px;
+}
+#mobility b {
+  float: right;
+}
+#mobility .unavailable {
+  color: #82969a;
+}
+#circuit {
+  left: 22px;
+  top: 66px;
+  text-shadow: 0 1px 4px black;
+}
+#anchors {
+  inset: 0;
+  overflow: hidden;
+}
+#anchors i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--mint);
+  font: 700 21px var(--mono);
+  text-shadow:
+    0 0 8px #33ffc5,
+    0 1px 4px black;
+}
+#anchors i.unavailable {
+  color: #a4a6a8;
+  text-shadow: none;
+}
+#anchors i.linked {
+  color: #ffdf95;
+  text-shadow: 0 0 10px orange;
+}
+#settings > div {
+  max-height: 94vh;
+  overflow: auto;
+}
+@media (max-width: 1050px) {
+  #mobility {
+    bottom: 153px;
+    left: 8px;
+    width: 153px;
+    font-size: 10px;
+    padding: 6px;
+  }
+  #mobility div {
+    line-height: 20px;
+  }
+}

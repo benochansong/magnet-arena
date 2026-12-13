@@ -15,7 +15,7 @@ export class AimAssist {
   ends: T.Mesh[] = [];
   hints: T.Box3Helper[] = [];
   ray = new RaycastResult();
-  lastInfo = '';
+
   constructor(scene: T.Scene) {
     scene.add(this.selection);
     this.selection.visible = false;
@@ -126,7 +126,8 @@ export class AimAssist {
         shot,
         aim,
         angle,
-        f.heavyTime / config.chargeMax
+        f.heavyTime / config.chargeMax,
+        p.body.velocity
       );
       const start = shot.body.position,
         previous = start.clone(),

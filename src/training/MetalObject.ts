@@ -16,6 +16,8 @@ export class MetalObject {
     | 'IMPACTED'
     | 'RECOVERING'
     | 'SLEEPING' = 'IDLE';
+  movingShot = false;
+  snagTime = 0;
   power = 1;
   depth = 0;
   creditUntil = 0;

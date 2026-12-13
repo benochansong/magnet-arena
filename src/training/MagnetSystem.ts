@@ -120,6 +120,7 @@ export class MagnetSystem {
       while (occupied.has(slot)) slot++;
       m.slot = slot;
       m.state = 'ATTRACTING';
+      m.snagTime = 0;
       m.lastAttacker = null;
       m.power = 1;
       m.depth = 0;
@@ -128,11 +129,33 @@ export class MagnetSystem {
       this.held.push(m);
     }
   }
-  hover(p: PlayerController) {
+  hover(p: PlayerController, a?: ArenaManager, time = 0) {
     const origin = p.body.position,
       yaw = Math.atan2(p.facing.x, p.facing.z);
     const load = 1 - 0.14 * Math.min(1, this.mass / this.capacity);
-    for (const m of this.held) {
+    const drift = clamp((p.speed - 7) / 10),
+      velocity = p.body.velocity;
+    const heading = Math.atan2(velocity.x, velocity.z);
+    for (let i = this.held.length - 1; i >= 0; i--) {
+      const m = this.held[i];
+      if (
+        a &&
+        m.body.position.distanceSquared(origin) > 25 &&
+        this.blocked(m, p, a)
+      )
+        m.snagTime += config.step;
+      else m.snagTime = 0;
+      if (
+        m.snagTime > 0.2 ||
+        m.body.position.distanceSquared(origin) > 20 ** 2
+      ) {
+        this.held.splice(i, 1);
+        m.slot = -1;
+        m.body.collisionFilterMask = -1;
+        m.state = 'RECOVERING';
+        m.safeUntil = time + config.recovery;
+        continue;
+      }
       const angle = yaw + (m.slot * Math.PI * 2) / config.slots,
         r = 2.05 + Math.min(2.4, 0.22 * Math.sqrt(m.mass));
       const goal = new Vec3(
@@ -140,9 +163,16 @@ export class MagnetSystem {
         origin.y + 1 + 0.04 * Math.sqrt(m.mass),
         origin.z + Math.cos(angle) * r
       );
+      if (drift > 0) {
+        const trail = heading + Math.PI + ((m.slot % 4) - 1.5) * 0.62;
+        const radius = r + Math.floor(m.slot / 4) * 1.65;
+        goal.x += drift * (origin.x + Math.sin(trail) * radius - goal.x);
+        goal.z += drift * (origin.z + Math.cos(trail) * radius - goal.z);
+        goal.y += drift * (m.slot % 2) * 0.55;
+      }
       const delta = goal.vsub(m.body.position),
         k =
-          (config.spring * load * (1 + 0.8 * this.boost)) /
+          (config.spring * load * (1 + 0.8 * this.boost + drift * 1.6)) /
           Math.sqrt(Math.max(1, m.mass));
       if (delta.length() < 0.8) m.state = 'HELD';
       const accel = delta.scale(k);
@@ -152,7 +182,7 @@ export class MagnetSystem {
       );
       accel.y -= config.gravity;
       const force = accel.scale(m.mass),
-        max = config.maxForce * (1 + 0.8 * this.boost);
+        max = config.maxForce * (1 + 0.8 * this.boost + drift * 1.3);
       if (force.length() > max) force.scale(max / force.length(), force);
       m.body.applyForce(force);
     }
@@ -170,7 +200,8 @@ export class MagnetSystem {
     m: MetalObject,
     aim: { x: number; z: number },
     angle: number,
-    charge: number
+    charge: number,
+    playerVelocity?: Vec3
   ) {
     const b = m.body,
       dx = aim.x - b.position.x,
@@ -189,12 +220,15 @@ export class MagnetSystem {
     const vy = Math.min(
       8,
       Math.max(
-        0.4,
+        -8,
         (1 - b.position.y) / Math.max(0.12, flight) -
           (config.gravity * flight) / 2
       )
     );
-    return new Vec3(Math.sin(yaw) * speed, vy, Math.cos(yaw) * speed);
+    const v = new Vec3(Math.sin(yaw) * speed, vy, Math.cos(yaw) * speed);
+    if (playerVelocity) v.addScaledVector(config.shotCarry, playerVelocity, v);
+    if (v.length() > config.topSpeed) v.scale(config.topSpeed / v.length(), v);
+    return v;
   }
   fire(
     input: Command,
@@ -242,7 +276,8 @@ export class MagnetSystem {
       const destination = fallback
         ? { x: b.position.x + p.facing.x * 6, z: b.position.z + p.facing.z * 6 }
         : input.aim;
-      const v = this.velocity(m, destination, angle, charge);
+      const v = this.velocity(m, destination, angle, charge, p.body.velocity);
+      m.movingShot = p.fast || !p.grounded || p.speed > config.moveSpeed;
       b.wakeUp();
       b.collisionFilterMask = -1;
       b.applyImpulse(v.vsub(b.velocity).scale(m.mass), new Vec3(0, 0.024, 0));
@@ -311,6 +346,10 @@ export class MagnetSystem {
       this.lock = Math.max(0, this.lock - dt);
       this.heat = Math.max(0, this.heat - 32 * dt);
       this.recover(dt);
+      return;
+    }
+    if (this.heat >= config.heatMax) {
+      this.trip(p, fx);
       return;
     }
     const before = this.energy;
@@ -388,14 +427,17 @@ export class MagnetSystem {
       this.heat = Math.max(0, this.heat - config.heatCool * dt);
     }
     if (this.heat >= config.heatMax) {
-      this.lock = config.heatLock;
-      this.release(time);
-      this.cancel();
-      const { x, y, z } = p.body.position;
-      fx.events.push({ type: 'overheat', x, y, z });
+      this.trip(p, fx);
       return;
     }
-    this.hover(p);
+    this.hover(p, a, time);
+  }
+  trip(p: PlayerController, fx: CollisionSystem) {
+    this.lock = config.heatLock;
+    this.release(fx.time);
+    this.cancel();
+    const { x, y, z } = p.body.position;
+    fx.events.push({ type: 'overheat', x, y, z });
   }
   recover(dt: number) {
     if (!this.delay)

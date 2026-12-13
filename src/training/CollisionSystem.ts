@@ -3,7 +3,22 @@ import type { ArenaManager, Target } from './ArenaManager.ts';
 import { config } from './GameConfig.ts';
 import type { MetalObject } from './MetalObject.ts';
 export interface Cue {
-  type: 'pull' | 'shot' | 'impact' | 'hit' | 'empty' | 'overheat';
+  type:
+    | 'pull'
+    | 'shot'
+    | 'impact'
+    | 'hit'
+    | 'empty'
+    | 'overheat'
+    | 'tether'
+    | 'boost'
+    | 'jump'
+    | 'land'
+    | 'bump'
+    | 'denied'
+    | 'ready'
+    | 'step'
+    | 'run';
   x: number;
   y: number;
   z: number;
@@ -13,6 +28,8 @@ export interface Cue {
 }
 export class CollisionSystem {
   score = 0;
+
+  movingKills = 0;
   time = 0;
   events: Cue[] = [];
   last = new Map<string, number>();
@@ -43,6 +60,7 @@ export class CollisionSystem {
               (!dest.lastAttacker || dest.depth > source.depth + 1)
             ) {
               dest.depth = source.depth + 1;
+              dest.movingShot = source.movingShot;
               dest.power = source.power;
               dest.lastAttacker = 'player';
               dest.creditUntil = source.creditUntil;
@@ -91,6 +109,10 @@ export class CollisionSystem {
     t.hp -= damage;
     if (credited) {
       this.score += damage + (t.hp === 0 ? 100 : 0);
+      if (t.hp === 0 && m.movingShot) {
+        this.score += 50;
+        this.movingKills++;
+      }
       this.stats.last = damage;
       this.stats.total += damage;
       this.stats.peak = Math.max(damage, this.stats.peak);

@@ -52,3 +52,12 @@ Windows, Chrome 158.0.8127.108에서 측정했다. 아래 FPS는 브라우저 �
 - `MagnetSystem.ts`, `CollisionSystem.ts`, `TrainingSession.ts`에서 선택·자원·발사·피해·연쇄를 처리한다.
 - `InputManager.ts`, `AimAssist.ts`, `SceneManager.ts`, `EffectsManager.ts`, `AudioManager.ts`, `UIManager.ts`에서 입력, 화면, 오디오를 연결한다.
 - `tests/advanced.test.js`와 `tests/training.spec.js`에 전투 규칙과 실제 브라우저 검사를 기록했다.
+
+## 2026-12-13 · 3단계
+
+PlayerController와 Course에 견인·회피·도약·전력 질주와 앵커 16개, 기록 코스를 추가했다. MotionView에서 이동 경로와 잔상, HUD를 표시한다. 카메라·절차 애니메이션·합성음은 이동 상태와 연동한다. 질주 시 팔 장비가 발광하고 공중에서도 조준과 수집을 계속한다.
+
+- Node 42개 통과. 전후좌우·대각 회피와 재충전, 견인 취소 및 두 번째 앵커, 장애물과 천장, 경사로, 플랫폼 착지, 공중 산탄·중량 발사와 이동 중 일제 공격을 검사했다. 금속 112개로 180초 모의 실행에 14.14초가 걸렸다.
+- Chrome 10개 통과. 실입력으로 연결·취소·회피·도약, 카메라 FOV와 잔상, 오디오 이벤트, 설정과 초기화를 검사했다. 캠페인 설정 버튼을 가리던 이동 HUD의 CSS ID를 변경했다. 충전 검사에 사용하던 물체 더미가 새 코스에 부딪혀 판정을 방해해 시험 대상 두 물체만 물리 월드에 남겼다.
+- Windows Chrome 하드웨어 가속 기본 설정(ARENA_GPU=1), 1280×800, 동적 해상도, 인력 유지·질주·반발 입력 후 90프레임 평균이 금속 48개에서 92.3 FPS, 112개에서 63.5 FPS였다. 95백분위 시간은 25 ms와 46 ms였다. 각각 4회 초기화 후 지오메트리 42개와 텍스처 2개를 확인했다. 짧은 구간의 측정이며 장시간 열 안정성이나 스피커 음질은 미검증이다.
+- TypeScript와 Vite 단일 파일 빌드 통과(749.51 kB).
