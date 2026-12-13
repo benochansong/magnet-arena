@@ -20,6 +20,7 @@ export interface Command {
   shieldMode?: boolean;
   attack?: number;
   selected?: number;
+  part?: number;
   sprint?: boolean;
   dash?: boolean;
   grapple?: boolean;

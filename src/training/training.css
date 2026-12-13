@@ -567,3 +567,65 @@
     transform: scale(0.76);
   }
 }
+
+#missions button:nth-child(n + 20) strong {
+  color: #ffc179;
+}
+.briefing {
+  align-items: safe center;
+}
+#salvage,
+#hazard {
+  position: absolute;
+  pointer-events: none;
+  font: 600 12px/1.8 var(--mono);
+  color: #d1e1e4;
+}
+#salvage {
+  right: 18px;
+  top: 190px;
+  width: 226px;
+  background: #091920ee;
+  padding: 8px 12px;
+  border-right: 2px solid #ffac59;
+}
+#part-name {
+  color: #ffbb74;
+}
+#part-info {
+  color: #73fedd;
+}
+#joint-meter {
+  height: 3px;
+  background: #24434a;
+}
+#joint-meter i {
+  display: block;
+  height: 100%;
+  background: #57efda;
+}
+#hazard {
+  left: 50%;
+  transform: translateX(-50%);
+  top: 16%;
+  color: #ffb581;
+  background: #34160ddb;
+  padding: 3px 14px;
+}
+#hazard:empty {
+  display: none;
+}
+@media (max-width: 980px) {
+  #salvage {
+    right: 8px;
+    transform: scale(0.85);
+    transform-origin: top right;
+    top: 172px;
+  }
+}
+@media (max-width: 740px) {
+  #salvage {
+    top: 242px;
+    transform: scale(0.76);
+  }
+}

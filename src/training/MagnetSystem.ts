@@ -124,6 +124,9 @@ export class MagnetSystem {
     }
   }
   take(m: MetalObject) {
+    if (m.slot >= 0 || !m.magnetic || !m.durability) return;
+    m.fallingUntil = 0;
+    this.shield?.session.environment?.recycle(m);
     m.enhanced = false;
     m.root = undefined;
     const occupied = new Set(this.held.map((x) => x.slot));
@@ -296,6 +299,7 @@ export class MagnetSystem {
         ? { x: b.position.x + p.facing.x * 6, z: b.position.z + p.facing.z * 6 }
         : input.aim;
       const v = this.velocity(m, destination, angle, charge, p.body.velocity);
+      m.fallingUntil = 0;
       m.movingShot = p.fast || !p.grounded || p.speed > config.moveSpeed;
       m.mode = this.attack;
       m.airShot = !p.grounded;
@@ -338,6 +342,8 @@ export class MagnetSystem {
     dt: number
   ) {
     const time = fx.time;
+    const env = this.shield?.session.environment;
+    env?.resetAim(input);
     for (const m of a.metals) {
       if (m.lastAttacker && time >= m.creditUntil) {
         m.lastAttacker = null;
@@ -438,7 +444,20 @@ export class MagnetSystem {
       return;
     }
     if (!input.pull) this.chargeTime = 0;
-    if (input.pull && !wasHeavy && !input.repel && before === this.energy) {
+    if (
+      input.pull &&
+      !wasHeavy &&
+      !input.repel &&
+      before === this.energy &&
+      env?.tear(input, dt)
+    ) {
+      this.grace = config.grace;
+    } else if (
+      input.pull &&
+      !wasHeavy &&
+      !input.repel &&
+      before === this.energy
+    ) {
       if (this.pullMode === 2)
         this.chargeTime = Math.min(config.chargeMax, this.chargeTime + dt);
       const cost =

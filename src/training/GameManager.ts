@@ -1,4 +1,5 @@
 import './training.css';
+import { DestructionView } from './destruction/DestructionView.ts';
 import { BurstView } from './burst/BurstView.ts';
 import { burstLabels } from './burst/BurstConfig.ts';
 import { ShieldView } from './shield/ShieldView.ts';
@@ -43,7 +44,11 @@ export function startTraining(options?: BattleOptions) {
     acc = 0,
     last = performance.now(),
     fps = 60;
+  const destruction = session.environment
+    ? new DestructionView(scene.scene)
+    : undefined;
   function bind() {
+    if (session.environment) destruction!.bind(session.environment);
     scene.bind(session.arena);
     scene.batchMetals(session.arena);
     assist.bind();
@@ -82,6 +87,8 @@ export function startTraining(options?: BattleOptions) {
     if (!shake) scene.camera.shake = 0;
   };
   el('restart').onclick = () => {
+    session.environment?.dispose();
+    audio.lastPlayed.clear();
     session.arena.physics.dispose();
     session = new TrainingSession(count, options);
     el('resume').hidden = false;
@@ -128,8 +135,13 @@ export function startTraining(options?: BattleOptions) {
     assist.pick(scene, session.arena, input.pointer);
     const combat = session.combat;
     if (combat && input.pointer) battle!.pick(combat);
+    const part = input.pointer ? destruction?.pick(scene) : undefined;
+    if (destruction && part === undefined) destruction.focus = undefined;
+    if (part !== undefined) assist.selected = undefined;
     while (acc >= config.step) {
-      session.step(input.sample(aim, assist.selected?.id));
+      const command = input.sample(aim, assist.selected?.id);
+      command.part = part;
+      session.step(command);
       acc -= config.step;
       if (combat?.result) {
         paused = true;
@@ -154,6 +166,21 @@ export function startTraining(options?: BattleOptions) {
     scene.sync(session.arena, p, session.time, field);
     motion.draw(session, scene, input);
     for (const e of session.collisions.events) {
+      if (e.type === 'structure') {
+        if (e.label === e.label?.toUpperCase()) battle?.cue(e, session.time);
+        audio.play(e, p.body.position);
+        if (shake && (e.label === 'ARENA BREAKER' || e.label === 'girderDrop'))
+          scene.camera.shake = Math.max(0.1, scene.camera.shake);
+        if (
+          burst.rich &&
+          Math.hypot(e.x - p.body.position.x, e.z - p.body.position.z) < 20
+        ) {
+          if (e.label === 'arc' || e.label === 'grind')
+            effects.arc(e.x, e.y, e.z);
+          else effects.cue(e);
+        }
+        continue;
+      }
       if (!combat || e.type !== 'hit') ui.cue(e);
       guard.cue(e);
       burst.cue(e);
@@ -211,6 +238,7 @@ export function startTraining(options?: BattleOptions) {
       assist.selected
     );
     if (combat) battle!.draw(combat, effects);
+    destruction?.draw(effects, burst.rich);
     guard.draw();
     burst.draw();
     scene.renderer.render(scene.scene, scene.camera.camera);
@@ -228,6 +256,7 @@ export function startTraining(options?: BattleOptions) {
         assist,
         motion,
         battle,
+        destruction,
         guard,
         burst,
       },

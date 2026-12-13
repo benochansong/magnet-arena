@@ -1,4 +1,4 @@
-import { Vec3 } from 'cannon-es';
+import { Vec3, type Body } from 'cannon-es';
 import { structures, crosses } from '../Course.ts';
 import type { ArenaManager } from '../ArenaManager.ts';
 import type { Enemy } from './Enemy.ts';
@@ -22,11 +22,85 @@ export class Navigation {
   open = new Uint8Array(3600);
   queue = new Int16Array(3600);
   next = 0;
+  changed = new Set<number>();
+  extra = new Map<Body, string>();
+  cells = new Map<Body, number[]>();
+  mark(b: Body, add: boolean) {
+    for (const i of this.cells.get(b) ?? []) this.changed.add(i);
+    this.cells.delete(b);
+    this.extra.delete(b);
+    if (!add) {
+      const i = this.obstacles.indexOf(b);
+      if (i >= 0) this.obstacles.splice(i, 1);
+      return;
+    }
+    if (!this.obstacles.includes(b)) this.obstacles.push(b);
+    b.updateAABB();
+    const { lowerBound: l, upperBound: u } = b.aabb,
+      ids: number[] = [];
+    for (
+      let x = Math.max(0, Math.floor(l.x + 28));
+      x <= Math.min(59, u.x + 32);
+      x++
+    )
+      for (
+        let z = Math.max(0, Math.floor(l.z + 28));
+        z <= Math.min(59, u.z + 32);
+        z++
+      ) {
+        const i = x + 60 * z;
+        ids.push(i);
+        this.changed.add(i);
+      }
+    this.cells.set(b, ids);
+    this.extra.set(b, this.key(b));
+  }
+  key(b: Body) {
+    const p = b.position;
+    return [p.x, p.y, p.z, b.quaternion.w]
+      .map((v) => Math.round(v * 4))
+      .join('/');
+  }
+  free(x: number, z: number, r: number) {
+    if (!clearPoint(x, z, r)) return false;
+    for (const b of this.extra.keys()) {
+      if (b.aabbNeedsUpdate) b.updateAABB();
+      const { lowerBound: l, upperBound: u } = b.aabb;
+      if (
+        l.y < 1.8 &&
+        u.y > 0.32 &&
+        x > l.x - r &&
+        x < u.x + r &&
+        z > l.z - r &&
+        z < u.z + r
+      )
+        return false;
+    }
+    return true;
+  }
+  refresh() {
+    if (!this.arena.sites.length) return;
+    for (const m of this.arena.metals) {
+      if (m.sourceId === undefined || m.mass < 36) continue;
+      const b = m.body,
+        active =
+          m.slot < 0 && m.speed < 1.1 && b.angularVelocity.length() < 1.2;
+      if (active && this.extra.get(b) !== this.key(b)) this.mark(b, true);
+      if (!active && this.extra.has(b)) this.mark(b, false);
+    }
+    for (const i of this.changed)
+      this.open[i] = Number(
+        this.free((i % 60) - 29.5, Math.floor(i / 60) - 29.5, 0.83)
+      );
+    this.changed.clear();
+  }
   constructor(arena: ArenaManager) {
     this.arena = arena;
     this.obstacles = arena.physics.world.bodies.filter(
       (b) => b.collisionFilterGroup === 4
     );
+    for (const b of arena.fixedParts) this.mark(b, true);
+    this.refresh();
     for (let i = 0; i < 3600; i++)
       this.open[i] = Number(
         clearPoint((i % 60) - 29.5, Math.floor(i / 60) - 29.5, 0.83)
@@ -41,6 +115,7 @@ export class Navigation {
   update(p: Vec3, time: number) {
     if (time < this.next) return;
     this.next = time + 0.28;
+    this.refresh();
     this.costs.fill(32767);
     let tail = 0;
     const goal = this.index(p.x, p.z);
@@ -81,7 +156,7 @@ export class Navigation {
     );
     if (
       !this.visible(pos, target, r * 0.92) ||
-      !clearPoint(pos.x + v.x * 1.5, pos.z + v.z * 1.5, r)
+      !this.free(pos.x + v.x * 1.5, pos.z + v.z * 1.5, r)
     ) {
       const i = this.index(pos.x, pos.z);
       let best = Infinity;
@@ -90,7 +165,7 @@ export class Navigation {
           const j = i + x + 60 * z,
             tx = (j % 60) - 29.5,
             tz = Math.floor(j / 60) - 29.5;
-          if (!this.open[j] || !clearPoint(tx, tz, r * 0.96)) continue;
+          if (!this.open[j] || !this.free(tx, tz, r * 0.96)) continue;
           const score = this.costs[j] + 0.25 * Math.hypot(x, z);
           if (score < best) {
             best = score;
@@ -107,7 +182,7 @@ export class Navigation {
         v.addScaledVector((gap - d) / d, pos.vsub(other.pos), v);
     }
     for (const m of this.arena.metals) {
-      if (m.mass < 15 || m.slot >= 0) continue;
+      if (m.mass < (e.kind === 'titan' ? 36 : 15) || m.slot >= 0) continue;
       const b = m.body,
         d = pos.distanceTo(b.position);
       if (d < r + b.boundingRadius + 1 && d > 0.01) {

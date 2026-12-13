@@ -58,6 +58,7 @@ export function launch(
   m.counter = credit.counter;
   m.lastAttacker = 'player';
   m.enhanced = false;
+  m.fallingUntil = 0;
   m.depth = credit.depth;
   m.root = credit.root;
   m.state = 'LAUNCHED';
@@ -188,6 +189,8 @@ export function advanceWave(manager: BurstManager, w: Wave, dt: number) {
         impulse: w.power * k,
         damage: w.damage * k,
         direction: delta,
+        origin: center,
+        credit: w.credit,
       });
     }
 }

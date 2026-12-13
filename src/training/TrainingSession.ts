@@ -8,7 +8,10 @@ import { ShieldManager } from './shield/ShieldManager.ts';
 import type { ShieldUpgrades } from './shield/ShieldConfig.ts';
 import { BurstManager } from './burst/BurstManager.ts';
 import type { BurstRules } from './burst/BurstConfig.ts';
+import { DestructionManager } from './destruction/DestructionManager.ts';
+import { layout } from './destruction/DestructionConfig.ts';
 export class TrainingSession {
+  environment?: DestructionManager;
   burst: BurstManager;
   shield: ShieldManager;
   arena: ArenaManager;
@@ -30,13 +33,19 @@ export class TrainingSession {
       (dense
         ? options?.stress
           ? 160
-          : [40, 60, 50, 60, 60, 80][index - 13]
+          : [40, 60, 50, 60, 60, 80, 50, 40, 48, 60, 50, 64][index - 13]
         : 48);
-    this.arena = new ArenaManager(number, !!options, dense);
+    const sites = layout(index);
+    this.arena = new ArenaManager(number, !!options, dense, sites);
     this.burst = new BurstManager(this, burstRules);
     this.arena.physics.world.addBody(this.player.body);
     this.collisions = new CollisionSystem(this.arena);
     this.field.shield = this.shield = new ShieldManager(this, upgrades);
+    if (sites.length)
+      this.burst.environment = this.environment = new DestructionManager(
+        this,
+        sites
+      );
     if (options) this.combat = new CombatManager(this, options);
   }
   step(input: Command) {
@@ -57,6 +66,7 @@ export class TrainingSession {
         if (speed > config.topSpeed)
           m.body.velocity.scale(config.topSpeed / speed, m.body.velocity);
       }
+    this.environment?.step(input);
     this.player.afterStep(this.arena, this.collisions);
     if (this.combat) {
       this.shield.collision.after();

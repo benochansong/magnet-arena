@@ -4,6 +4,7 @@ import { PhysicsWorld } from './PhysicsWorld.ts';
 import { MetalObject } from './MetalObject.ts';
 import { Course } from './Course.ts';
 import { clearPoint } from './combat/Navigation.ts';
+import { occupied, type Site } from './destruction/DestructionConfig.ts';
 export interface Target {
   name: string;
   body: Body;
@@ -15,12 +16,15 @@ export interface Target {
   kick: Vec3;
 }
 export class ArenaManager {
+  fixedParts = new Set<Body>();
   physics: PhysicsWorld;
   course = new Course();
   metals: MetalObject[] = [];
   targets: Target[] = [];
-  constructor(count = 48, combat = false, dense = false) {
-    this.physics = new PhysicsWorld(dense);
+  sites: Site[];
+  constructor(count = 48, combat = false, dense = false, sites: Site[] = []) {
+    this.sites = sites;
+    this.physics = new PhysicsWorld(dense, sites.length > 0);
     // A wall's bounding sphere covers the arena. In crowded missions use
     // actual world-axis extents to reject pairs before compound shape tests.
     if (dense) this.physics.world.broadphase.useBoundingBoxes = true;
@@ -66,6 +70,7 @@ export class ArenaManager {
           x = Math.cos(angle) * radius;
           z = 3 + Math.sin(angle) * radius;
           if (
+            occupied(sites, x, z, r + 0.15) ||
             !clearPoint(x, z, r + 0.15) ||
             [
               [-8, 2],

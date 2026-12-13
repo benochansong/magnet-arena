@@ -133,7 +133,9 @@ export class EffectsManager {
     if (b) {
       b.age = e.type === 'run' ? 0.38 : 0;
       b.mesh.material.color.setHex(
-        e.type === 'tether' || e.type === 'jump' ? cyan : amber
+        e.label === 'METAL TEARING' || e.type === 'tether' || e.type === 'jump'
+          ? cyan
+          : amber
       );
       b.size =
         (e.type === 'shot' ? 2.3 : 1) +

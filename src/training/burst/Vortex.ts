@@ -82,6 +82,7 @@ export class Vortex {
       b.wakeUp();
       b.applyForce(force);
       if (a.root !== this.credit.root) {
+        a.fallingUntil = 0;
         a.root = this.credit.root;
         a.depth = 0;
         a.power = 0.7;

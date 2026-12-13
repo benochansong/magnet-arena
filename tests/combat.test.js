@@ -36,7 +36,10 @@ test('all rosters, valid spawns, movement, group attack budget and real player d
       c = s.combat;
     assert.equal(
       c.living,
-      [5, 3, 4, 3, 4, 10, 18, 6, 5, 20, 5, 9, 20, 12, 7, 18, 15, 10, 25][i]
+      [
+        5, 3, 4, 3, 4, 10, 18, 6, 5, 20, 5, 9, 20, 12, 7, 18, 15, 10, 25, 8, 8,
+        6, 15, 14, 25,
+      ][i]
     );
     for (const e of c.enemies)
       assert.ok(clearPoint(e.pos.x, e.pos.z, e.spec.radius));

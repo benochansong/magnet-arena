@@ -1,5 +1,24 @@
 import type { Cue } from './CollisionSystem.ts';
 import type { ShieldManager } from './shield/ShieldManager.ts';
+import { limits } from './destruction/DestructionConfig.ts';
+const industrial: Record<string, number> = {
+  fracture: 547,
+  dent: 196,
+  grind: 329,
+  collapseWarning: 774,
+  joint: 295,
+  doorBreak: 119,
+  'ARENA BREAKER': 58,
+  girderDrop: 83,
+  containerHit: 114,
+  machineBreak: 155,
+  arc: 1550,
+  'METAL TEARING': 615,
+  scrapDrop: 464,
+  'CHAIN DESTRUCTION': 392,
+  'STRUCTURE BREAK': 221,
+  'TOTAL DESTRUCTION': 48,
+};
 const tones: Partial<Record<Cue['type'], number>> = {
   pulse: 122,
   cone: 202,
@@ -164,13 +183,15 @@ export class AudioManager {
       t = c.currentTime;
     if (e.type === 'impact' && t - this.last < 0.08) return;
     if (e.type === 'impact') this.last = t;
-    if (t - (this.lastPlayed.get(e.type) ?? -1) < 0.075) return;
+    const key = e.type === 'structure' ? (e.label ?? e.type) : e.type;
+    if (t - (this.lastPlayed.get(key) ?? -1) < 0.075) return;
     this.voices++;
     const o = c.createOscillator(),
       g = c.createGain(),
       heavy = (e.mass ?? 1) > 24;
-    this.lastPlayed.set(e.type, t);
+    this.lastPlayed.set(key, t);
     const pitch =
+      industrial[key] ??
       tones[e.type] ??
       (e.type === 'overheat'
         ? 220
@@ -191,18 +212,28 @@ export class AudioManager {
       'core',
       'implode',
     ].includes(e.type);
-    const duration = blast
-      ? 0.42
-      : e.type === 'perfect' || e.type === 'counter' || e.type === 'primed'
-        ? 0.33
-        : heavy
-          ? 0.23
-          : 0.12;
-    o.type = e.type === 'empty' ? 'square' : 'triangle';
+    const duration =
+      key === 'collapseWarning' || key === 'ARENA BREAKER'
+        ? 0.52
+        : blast
+          ? 0.42
+          : e.type === 'perfect' || e.type === 'counter' || e.type === 'primed'
+            ? 0.33
+            : heavy
+              ? 0.23
+              : 0.12;
+    o.type =
+      e.type === 'empty'
+        ? 'square'
+        : key === 'grind' || key === 'arc'
+          ? 'sawtooth'
+          : 'triangle';
     o.frequency.setValueAtTime(pitch, t);
     o.frequency.exponentialRampToValueAtTime(
       pitch *
-        (e.type === 'tether' ||
+        (key === 'collapseWarning' ||
+        key === 'METAL TEARING' ||
+        e.type === 'tether' ||
         e.type === 'jump' ||
         e.type === 'primed' ||
         e.type === 'form'
@@ -215,7 +246,17 @@ export class AudioManager {
     const pan = c.createStereoPanner();
     pan.pan.value = Math.max(-1, Math.min(1, dx / 16));
     g.gain.setValueAtTime(
-      (blast ? 0.22 * this.gainScale : tones[e.type] ? 0.1 : 0.18) /
+      (e.type === 'structure'
+        ? limits.sound *
+          Math.min(
+            0.25,
+            (0.055 + Math.sqrt(e.mass ?? 1) * 0.014) * (e.strength ?? 1)
+          )
+        : blast
+          ? 0.22 * this.gainScale
+          : tones[e.type]
+            ? 0.1
+            : 0.18) /
         (1 + Math.hypot(dx, dz) * 0.09),
       t
     );

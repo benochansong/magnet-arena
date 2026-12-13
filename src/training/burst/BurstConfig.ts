@@ -158,6 +158,8 @@ export interface StructurePort {
     impulse: number;
     damage: number;
     direction: Vec3;
+    origin?: Vec3;
+    credit?: import('../combat/Enemy.ts').Credit;
   }): void;
   registerScrap(m: MetalObject): void;
   disableAnchor(id: number): void;

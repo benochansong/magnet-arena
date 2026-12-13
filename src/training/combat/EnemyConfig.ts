@@ -126,6 +126,21 @@ export const scenarios: {
     name: 'OVERDRIVE WAR',
     counts: { scout: 5, striker: 3, gunner: 3, guard: 2, titan: 2, drone: 10 },
   },
+  { name: 'WALL BREAKER', counts: { scout: 5, guard: 3 } },
+  { name: 'MAGNETIC TEARING', counts: { gunner: 4, scout: 4 } },
+  { name: 'INDUSTRIAL COLLAPSE', counts: { striker: 4, titan: 2 } },
+  {
+    name: 'CHAIN DESTRUCTION',
+    counts: { scout: 4, striker: 3, gunner: 3, guard: 1, titan: 1, drone: 3 },
+  },
+  {
+    name: 'CHANGING BATTLEFIELD',
+    counts: { scout: 5, gunner: 4, guard: 3, striker: 2 },
+  },
+  {
+    name: 'TOTAL ARENA DESTRUCTION',
+    counts: { scout: 5, striker: 3, gunner: 3, guard: 2, titan: 2, drone: 10 },
+  },
 ];
 export const combatRules = {
   chargeSpeed: 16,

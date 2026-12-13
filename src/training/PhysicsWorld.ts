@@ -10,15 +10,37 @@ import {
 } from 'cannon-es';
 import { config } from './GameConfig.ts';
 import { structures } from './Course.ts';
+// Cannon sorts by AABB minimum. Stop before testing masks or radii for disjoint intervals.
+class FoundryBroadphase extends SAPBroadphase {
+  collisionPairs(_world: World, first: Body[], second: Body[]) {
+    if (this.dirty) {
+      this.sortList();
+      this.dirty = false;
+    }
+    const list = this.axisList;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i],
+        box = a.aabb;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        if (b.aabb.lowerBound.x > box.upperBound.x) break;
+        if (box.overlaps(b.aabb) && this.needBroadphaseCollision(a, b)) {
+          first.push(a);
+          second.push(b);
+        }
+      }
+    }
+  }
+}
 export class PhysicsWorld {
   world = new World({
     gravity: new Vec3(0, config.gravity, 0),
     allowSleep: true,
   });
   surface = new Material({ friction: 0.6, restitution: 0.85 });
-  constructor(dense = false) {
+  constructor(dense = false, foundry = false) {
     const w = this.world;
-    w.broadphase = new SAPBroadphase(w);
+    w.broadphase = foundry ? new FoundryBroadphase(w) : new SAPBroadphase(w);
     (w.solver as GSSolver).iterations = 12;
     w.defaultContactMaterial.friction = 0.36;
     w.defaultContactMaterial.restitution = 0.16;

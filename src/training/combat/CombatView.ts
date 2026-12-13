@@ -17,7 +17,7 @@ import type { BattleOptions } from './CombatManager.ts';
 export function chooseBattle(startTraining: (options: BattleOptions) => void) {
   document.body.className = 'training';
   document.body.innerHTML = `<main id="game" class="briefing"><section><a href="?">← 메인 메뉴</a>
- <h1>전투 테스트</h1><p>금속을 모아 로봇을 파괴하고 떨어진 부품을 다시 발사하세요.</p>
+ <h1>전투 테스트</h1><p>금속을 모아 로봇을 파괴하고 떨어진 부품을 다시 발사하세요. 20–25번에서는 G로 정밀 인력을 선택하고 철판을 조준한 채 좌클릭을 유지하세요.</p>
  <label>난이도 <select id="difficulty"><option value="easy">EASY</option><option selected value="normal">NORMAL</option><option value="hard">HARD</option></select></label>
  <div id="missions"></div><p>WASD 이동 · F 질주 · Shift 견인 · Space 회피 · C 도약<br>좌클릭 유지 수집 · 우클릭 발사 · 1–5 공격 전환 · G 인력 전환<br>E 금속 방어막 · V 방어 형태 변경 · 반격 준비 시 우클릭<br>B 폭발 모드 · Q 방출 · Q 유지 최대 충전</p></section></main>`;
   scenarios.forEach((spec, i) => {

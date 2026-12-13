@@ -4,6 +4,36 @@ import type { Group } from 'three';
 import { durability } from './shield/ShieldConfig.ts';
 import type { AttackRoot } from './burst/BurstConfig.ts';
 export class MetalObject {
+  sourceId?: number;
+  fallingUntil = 0;
+  get material() {
+    const shield = this.state === 'ORBITING' || this.state === 'DEPLOYING';
+    const fired = this.state === 'LAUNCHED' || this.state === 'IMPACTED';
+    const owner = shield
+      ? 'shield'
+      : this.slot >= 0
+        ? 'field'
+        : fired
+          ? 'projectile'
+          : 'arena';
+    return {
+      id: this.id,
+      mass: this.mass,
+      shape: this.spec.parts.map((p) => p.shape),
+      size: this.spec.parts.map((p) => p.size),
+      durability: this.durability,
+      state: this.state,
+      owner,
+      shield,
+      fired,
+      large: this.mass >= 36,
+      eligible:
+        owner === 'arena' &&
+        this.magnetic &&
+        this.durability > 0 &&
+        (this.state === 'IDLE' || this.state === 'SLEEPING'),
+    };
+  }
   root?: AttackRoot;
   maxDurability: number;
   durability: number;

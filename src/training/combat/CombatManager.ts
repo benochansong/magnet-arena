@@ -10,7 +10,7 @@ import {
   type Difficulty,
   type Kind,
 } from './EnemyConfig.ts';
-import { Navigation, clearPoint } from './Navigation.ts';
+import { Navigation } from './Navigation.ts';
 import { DamageSystem } from './DamageSystem.ts';
 import { Projectiles } from './Projectiles.ts';
 export type BattleOptions = {
@@ -54,7 +54,7 @@ export class CombatManager {
         3 - Math.cos(angle) * r
       );
       if (
-        !clearPoint(pos.x, pos.z, spec.radius + 0.3) ||
+        !this.nav.free(pos.x, pos.z, spec.radius + 0.3) ||
         this.enemies.some(
           (e) => e.pos.distanceTo(pos) < spec.radius + e.spec.radius + 1
         )
@@ -71,7 +71,7 @@ export class CombatManager {
       const e = new Enemy(kind, id, pos);
       if (this.options.scenario === 10) e.cooldown = 1.6 + id * 0.95;
       e.volatileCore =
-        this.options.scenario === 16 ||
+        [16, 22].includes(this.options.scenario) ||
         (this.options.scenario === 18 && id % 3 === 1);
       this.enemies.push(e);
       this.damage.bind(e);
@@ -219,7 +219,9 @@ export class CombatManager {
     e.stability -= dt;
     e.flash = Math.max(0, e.flash - dt);
     if (e.kind === 'drone') {
-      const h = 1.85 + 0.31 * Math.sin(s.time * 2.4 + e.id);
+      const h =
+        (s.environment?.danger(e.pos) ? 4 : 1.85) +
+        0.31 * Math.sin(s.time * 2.4 + e.id);
       v.y = Math.min(4, Math.max(-4, (h - e.pos.y) * 5));
     }
     if (e.state === 'ATTACK') {

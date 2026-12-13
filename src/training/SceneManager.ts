@@ -278,7 +278,10 @@ export class SceneManager {
     this.shadows = new T.InstancedMesh(
       this.shadowGeometry,
       this.shadowMaterial,
-      a.metals.length + 1 + 72
+      a.metals.length +
+        1 +
+        72 +
+        a.sites.reduce((n, s) => n + s.design.parts.length, 0)
     );
     this.shadows.frustumCulled = false;
     this.scene.add(this.shadows);

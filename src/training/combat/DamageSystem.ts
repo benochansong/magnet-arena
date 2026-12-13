@@ -178,6 +178,8 @@ export class DamageSystem {
       m.spec.damage *
       (credit ? m.power : 0.32);
     this.hit(e, base, dir, credit, m.mass);
+    if (credit && m.sourceId !== undefined)
+      this.session.environment?.reward(m, e, credit);
   }
   hit(
     e: Enemy,

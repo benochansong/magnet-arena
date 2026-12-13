@@ -75,7 +75,8 @@ export class MotionView {
         v = new T.Vector3().copy(a.point);
       v.y += 0.45;
       v.project(cam);
-      marker.hidden = Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.9 || v.z > 1;
+      marker.hidden =
+        !a.active || Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.9 || v.z > 1;
       if (marker.hidden) continue;
       const x = ((v.x + 1) * innerWidth) / 2,
         y = ((1 - v.y) * innerHeight) / 2;
