@@ -31,7 +31,10 @@ const points = {
   titan: 600,
   drone: 50,
 };
+import type { Boss, BossReport } from '../boss/Boss.ts';
 export class SurvivalRun {
+  chief?: Boss;
+  reports: BossReport[] = [];
   readonly settings: Settings;
   plan: Plan;
   director: WaveDirector;
@@ -122,6 +125,36 @@ export class SurvivalRun {
     );
     if (settings.test) {
       this.growth.preset(settings.test);
+      if (settings.build === -1) {
+        const preset = [
+          'force',
+          'capacity',
+          'launch',
+          'hp',
+          'slots',
+          'regen',
+          'burst',
+          'energy',
+          'armor',
+          'capacity',
+          'depth',
+          'speed',
+          'charge',
+          'titan',
+          'durability',
+          'hp',
+          'launch',
+          'aerial',
+          'counter',
+          'burst',
+          'capacity',
+          'slots',
+          'energy',
+          'radius',
+        ] as const;
+        for (const id of preset.slice(0, this.plan.n - 1))
+          this.growth.grant(id);
+      } else if (settings.build) this.growth.preset(44 + settings.build);
       for (const id of ['giant', 'dominion', 'apocalypse', 'fortress'])
         this.growth.unlocks.add(id);
     }
@@ -142,6 +175,7 @@ export class SurvivalRun {
       old.collisions.events.length = 0;
       old.run = undefined;
     }
+    this.chief = undefined;
     const stage = this.plan.stage;
     const s = new TrainingSession(this.settings.test === 38 ? 4 : stage.count, {
       scenario: stage.layout,
@@ -226,7 +260,7 @@ export class SurvivalRun {
   advance() {
     if (
       this.phase === 'STAGE_CLEAR' &&
-      this.plan.n === 25 &&
+      (this.plan.n === 25 || this.settings.challenge) &&
       this.settings.mode === 'campaign'
     ) {
       this.finish('VICTORY');
@@ -392,7 +426,7 @@ export class SurvivalRun {
     }
     if (p.boss) s.arena.zone!.stop();
     this.phase = 'WAVE_CLEAR';
-    this.timer = 1.1;
+    this.timer = p.boss ? 1.6 : 1.1;
     t.cleared++;
     for (const b of c.shots.pool) b.life = 0;
     s.burst.chain.pending = [];
@@ -445,7 +479,10 @@ export class SurvivalRun {
           ? this.director.supply(p.supply)
           : 0;
     }
-    if (p.n !== 25 || this.settings.mode === 'endless')
+    if (
+      !this.settings.challenge &&
+      (p.n !== 25 || this.settings.mode === 'endless')
+    )
       this.rewards.emit('onUpgradeOpportunity', 'upgrade');
     this.reward = this.score - base.score;
     this.notify('WAVE CLEAR', 'clear');
@@ -464,6 +501,11 @@ export class SurvivalRun {
       d = s.combat!.damage,
       t = this.stats;
     this.timer = Math.max(0, this.timer - dt);
+    if (
+      this.chief?.state === 'DYING' &&
+      this.session.time - this.chief.deathAt > 1
+    )
+      this.chief.enter('DEAD', 0);
     if (this.phase === 'STAGE_CLEAR') {
       if (!this.timer) this.advance();
       return;
@@ -547,6 +589,7 @@ export class SurvivalRun {
         case 'WAVE_CLEAR':
           if (
             (this.settings.mode === 'endless' || this.plan.n < 25) &&
+            !this.settings.challenge &&
             this.growth.open(this.plan.n)
           ) {
             this.phase = 'UPGRADE_SELECTION';

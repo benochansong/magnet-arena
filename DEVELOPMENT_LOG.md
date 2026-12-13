@@ -175,3 +175,7 @@ src/training/evolution에서 Database, Registry, Evolution, Effects, EvolutionVi
 ## 2026-12-13 · Phase 11 WORLD OF METAL
 
 world/Worlds, World, WorldView로 배치, 물리와 화면을 분리했다. 진행과 자유 훈련, 무한 생존 기록을 연결했다. 구역별 구조물과 자원 수, 앵커, 이동 경로를 검사하고 기존 도감과 강화 화면까지 다시 확인했다. [검증 결과](PHASE_11_TEST_REPORT.md)를 기록했다.
+
+## 2026-12-13 · Phase 12 TITAN BOSS WAR
+
+boss/Patterns, Boss, MetalControl, BossView에 패턴 표, 전투 AI, 금속 경쟁과 표시를 구현했다. CombatManager, DamageSystem, WaveDirector, SurvivalRun, RunView와 Setup에서 중복 피해와 보상, 도전 기록 분리, 미생성 지원 취소, 엔딩을 처리한다. 발전기 파괴와 필살기 순서를 수정했다. 기존 가속 테스트의 ‘사망 후 추가 지원군 대기’ 가정을 새 처치 규칙에 맞춰 바꾸고, 남은 적과 보상·재시작을 확인했다. [검증 범위 및 성능](PHASE_12_TEST_REPORT.md)을 참조한다.

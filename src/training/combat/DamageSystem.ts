@@ -238,7 +238,8 @@ export class DamageSystem {
           e.enter('DISABLED', 0.72);
       } else if (side) factor = 0.75;
     }
-    if (e.kind === 'titan') {
+    if (e.ai) factor = e.ai.impact(armorHit, dir, mass, credit);
+    else if (e.kind === 'titan') {
       if (e.armor > 0) {
         e.armor = Math.max(
           0,
@@ -290,7 +291,7 @@ export class DamageSystem {
         (e.kind !== 'titan' || heavy) &&
         e.stability <= 0 &&
         (heavy || e.spec.resistance < 0.4 || amount > 22));
-    if (stagger && e.alive && e.state !== 'DISABLED') {
+    if (!e.ai && stagger && e.alive && e.state !== 'DISABLED') {
       e.enter(
         broken ? 'DISABLED' : heavy ? 'KNOCKBACK' : 'STAGGER',
         broken ? 0.85 : heavy ? 0.36 : 0.17
@@ -356,6 +357,7 @@ export class DamageSystem {
       this.kills++;
       if (credit)
         s.evolution.gain(s, 'enemy-' + e.body.id, e.traits.length ? 5 : 2);
+      e.ai?.die();
       s.run?.defeated(e, credit);
       e.enter('DEAD');
       e.body.collisionFilterMask = 0;

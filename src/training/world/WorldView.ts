@@ -44,7 +44,10 @@ export class WorldView {
       scene.add(m);
       m.count = 0;
     }
-    el('wave-hud').insertAdjacentHTML('beforeend', '<div id="world-alert"></div>');
+    el('wave-hud').insertAdjacentHTML(
+      'beforeend',
+      '<div id="world-alert"></div>'
+    );
     el('game').insertAdjacentHTML(
       'beforeend',
       '<aside id="switches" hidden></aside>'

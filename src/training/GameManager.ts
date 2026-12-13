@@ -199,7 +199,16 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     if (!paused) scene.tuneResolution(elapsed);
     const p = session.player,
       field = session.field;
-    scene.camera.update(p.body.position.x, p.body.position.z, dt, p);
+    const hero = p.body.position,
+      chief = run?.chief;
+    const shot =
+      chief?.intro && chief.e.alive ? Math.min(0.55, chief.timer * 0.72) : 0;
+    scene.camera.update(
+      hero.x + ((chief?.e.pos.x ?? hero.x) - hero.x) * shot,
+      hero.z + ((chief?.e.pos.z ?? hero.z) - hero.z) * shot,
+      dt,
+      p
+    );
     const aim = scene.camera.aim(input.pointer, innerWidth, innerHeight);
     acc += dt;
     assist.pick(scene, session.arena, input.pointer);

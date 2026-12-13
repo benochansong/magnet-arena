@@ -28,7 +28,10 @@ function favorite(values: number[], items: readonly { name: string }[]) {
   return best ? items[values.indexOf(best)].name : '없음';
 }
 import { WorldView } from '../world/WorldView.ts';
+import { BossView } from '../boss/BossView.ts';
+import { bosses } from '../boss/Patterns.ts';
 export class RunView {
+  boss: BossView;
   world: WorldView;
   records = new Records();
   core = new T.Mesh(
@@ -51,6 +54,7 @@ export class RunView {
  <div id="run-debug" hidden></div><section id="outcome" hidden><div class="run-card"></div></section>`
     );
     this.world = new WorldView(scene);
+    this.boss = new BossView(scene);
     el('skip').onclick = () => {
       get().skip();
       el('arena').focus();
@@ -83,16 +87,42 @@ export class RunView {
     el('brief').hidden = true;
     el('outcome').firstElementChild!.innerHTML = `
  <small>${r.settings.mode.toUpperCase()}　/　${r.settings.level.toUpperCase()}　/　${report}</small>
- <h1>${win ? 'CAMPAIGN COMPLETE' : 'SURVIVAL TERMINATED'}</h1>
+ <h1>${win ? (r.settings.challenge ? 'CHALLENGE COMPLETE' : 'CAMPAIGN COMPLETE') : 'SURVIVAL TERMINATED'}</h1>
  <div class="run-grade"><strong>${rank.grade}</strong><div>${r.score.toLocaleString()} PTS<br>${s.style}</div></div>
  <p>STAGE ${Math.ceil(r.plan.n / 5)} · WAVE ${r.plan.n} · ${clock(s.time)}　${r.cause}</p>
  <p>처치 ${s.kills} · 엘리트 ${s.elites} · 보스 ${s.bosses} · 최고 콤보 ${s.combo} · 파괴 ${s.structures}건<br>주력 무기　${favorite(s.weapons, plans)}　 /　 주력 발사　${favorite(s.attacks, attacks)}</p>
  <p>최종 빌드　${buildInfo(r.growth, r).name}<br>신규 해금　${this.records.newUnlocks.map((id) => lookup[id].name).join(' · ') || '없음'}</p>
+ <details><summary>보스 전투 기록 · ${s.bosses}승</summary>${bosses
+   .map((name) => {
+     const entry =
+       [...r.reports].reverse().find((b) => b.name === name) ??
+       (r.chief?.e.spec.name === name ? r.chief.report() : null);
+     return (
+       '<p>' +
+       name +
+       '　' +
+       (!entry
+         ? '미도전'
+         : (entry.won ? '처치' : '미처치') +
+           ' · ' +
+           clock(entry.time) +
+           ' · 받은 피해 ' +
+           entry.taken +
+           ' · 장갑 파괴 ' +
+           entry.parts +
+           ' · ' +
+           entry.combo +
+           ' HIT · ' +
+           (plans[entry.weapon]?.name ?? '기본')) +
+       '</p>'
+     );
+   })
+   .join('')}</details>
  <details><summary>세부 통계 및 등급 기준</summary>
  ${summary(r.growth, r)}
  <p>완료 ${s.cleared}웨이브 · 미션 보너스 ${s.missions}회 · 가한 피해 ${s.dealt} · 받은 피해 ${s.taken}<br>최고 연쇄 ${s.chain} · 완벽 방어 ${s.perfect} · 폭발 ${s.bursts} · 수집 ${s.collections}회<br>재활용 ${s.unique}개 / ${s.uniqueMass.toFixed(1)}kg · 반복 포함 ${s.mass.toFixed(1)}kg · 조립 ${s.assemblies}회<br>${plans.map((p, i) => p.name + ' ' + s.weapons[i].toFixed(1) + 's').join(' · ')}</p>
  <p>평가 ${rank.points}점　${grades.map(([n, g]) => g + ' ≥ ' + n).join(' / ')}<br>완주 또는 무한 25파 20점 · 완료 웨이브당 1점(최대 25) · 기본 점수 4천당 1점(최대 25) · 미션당 1.5점(최대 15) · 가한 피해 ÷ (받은 피해 + 100) ÷ 4(최대 10) · 난이도 점수 배율 × 6</p></details>
- <div class="actions"><button class="primary" id="retry">재도전 ↗</button><a class="chip" href="?mode=${r.settings.mode}">난이도 변경</a><a class="chip" href="?">메인 메뉴</a><a class="chip" href="?mode=training">훈련장</a></div>`;
+ <div class="actions"><button class="primary" id="retry">재도전 ↗</button><a class="chip" href="?mode=${r.settings.challenge ? 'boss' : r.settings.mode}">난이도 변경</a><a class="chip" href="?">메인 메뉴</a><a class="chip" href="?mode=training">훈련장</a></div>`;
     el('retry').onclick = () => el('restart').click();
     el('retry').focus();
   }
@@ -103,6 +133,7 @@ export class RunView {
       s = r.stats,
       state = r.state;
     this.world.draw(r, audio);
+    this.boss.draw(r.chief, audio);
     this.core.visible =
       r.active && (r.defend || p.mission === 2) && r.coreHp > 0;
     this.core.position.copy(r.core);
@@ -140,7 +171,11 @@ export class RunView {
               : !r.active
                 ? 'WAVE_START'
                 : p.boss
-                  ? 'BOSS_COMBAT'
+                  ? r.chief?.phase === 4
+                    ? 'ASCENSION'
+                    : (r.chief?.phase ?? 1) >= 2
+                      ? 'BOSS_RAGE'
+                      : 'BOSS_COMBAT'
                   : r.final || d.intensity === 'PEAK'
                     ? 'INTENSE_COMBAT'
                     : d.snapshot.elites
@@ -180,7 +215,9 @@ export class RunView {
     );
     set(
       'objective',
-      r.settings.practice?'자유 훈련 · 장치 버튼으로 환경 전환':`잔여 ${c.living}　대기 ${d.pending}　·　${goal(r)}　·　${c.damage.combo} HIT`
+      r.settings.practice
+        ? '자유 훈련 · 장치 버튼으로 환경 전환'
+        : `잔여 ${c.living}　대기 ${d.pending}　·　${goal(r)}　·　${c.damage.combo} HIT`
     );
     set(
       'dispatch',
@@ -197,6 +234,10 @@ export class RunView {
     const chief = c.enemies.find((e) => e.boss && e.alive);
     el('leader').hidden = !chief;
     if (chief) {
+      el('leader').style.setProperty(
+        '--stops',
+        r.plan.stage.id === 5 ? '25%' : '35%'
+      );
       el('leader').firstElementChild!.textContent =
         p.name + '　' + chief.hp + ' / ' + chief.spec.hp;
       el('leader').lastElementChild!.setAttribute(
@@ -251,6 +292,19 @@ export class RunView {
             ? 'THE CORE 확보'
             : '다음 구역　' + r.next.stage.name + ' · ' + r.next.stage.hint;
         sub = `처치 ${s.kills - a.kills} · 피격량 ${s.taken - a.taken} · 콤보 ${c.damage.peak} · 파괴율 ${r.session.environment!.percent.toFixed(0)}% · 재활용 ${(s.mass - a.mass).toFixed(0)}kg`;
+      }
+      if (state === 'STAGE_CLEAR' && r.settings.challenge) {
+        head = 'BOSS DEFEATED';
+        title = p.name;
+        sub = '훈련 완료';
+      } else if (
+        state === 'STAGE_CLEAR' &&
+        p.n === 25 &&
+        r.settings.mode === 'campaign'
+      ) {
+        head = 'MAGNET OVERLORD DEFEATED　 /　 SYSTEM CONTROL RESTORED';
+        title = 'YOU ARE THE MASTER OF MAGNETISM';
+        sub = 'THE ARENA IS YOUR WEAPON';
       }
       panel.children[0].textContent = head;
       panel.children[1].textContent = title;

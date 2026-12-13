@@ -5,6 +5,7 @@ import { durability } from './shield/ShieldConfig.ts';
 import type { AttackRoot } from './burst/BurstConfig.ts';
 export class MetalObject {
   assembly?: 'weapon' | 'golem' | 'armor' | 'reserve' | 'rolling';
+  bossOwner?: 'BOSS_HELD' | 'BOSS_SHIELD' | 'BOSS_ASSEMBLY';
   chargedUntil = 0;
   compressed = false;
   displayScale = 1;
@@ -14,6 +15,7 @@ export class MetalObject {
     const shield = this.state === 'ORBITING' || this.state === 'DEPLOYING';
     const fired = this.state === 'LAUNCHED' || this.state === 'IMPACTED';
     const owner =
+      this.bossOwner ??
       this.assembly ??
       (shield
         ? 'shield'

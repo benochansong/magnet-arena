@@ -178,6 +178,8 @@ export class AudioManager {
       INTENSE_COMBAT: [73, 0.19, 3],
       ELITE_COMBAT: [65, 0.21, 3],
       BOSS_COMBAT: [55, 0.165, 4],
+      BOSS_RAGE: [61, 0.152, 4],
+      ASCENSION: [46, 0.136, 4],
       INTERMISSION: [110, 0.54, 1],
       VICTORY: [147, 0.37, 2],
       GAME_OVER: [65, 0.67, 1],

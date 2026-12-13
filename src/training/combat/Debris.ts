@@ -114,6 +114,9 @@ export class Debris {
           m.body.aabbNeedsUpdate = true;
           m.body.wakeUp();
           m.root = undefined;
+          m.chargedUntil = 0;
+          m.compressed = false;
+          m.tempered = false;
           m.lastAttacker = null;
           m.magnetic = true;
           m.enhanced = false;

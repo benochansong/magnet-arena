@@ -316,13 +316,14 @@ export class CombatView {
     const occupied: { x: number; y: number }[] = [];
     for (const e of c.enemies) {
       const b = this.bots[e.id];
-      b.model.visible = e.alive;
-      b.warning.visible = e.state === 'TELEGRAPH';
+      b.model.visible = e.alive && !e.ai;
+      b.warning.visible = e.state === 'TELEGRAPH' && !e.ai;
       b.label.hidden = b.arrow.hidden = true;
       if (!e.alive) continue;
       if (e.kind === 'titan' && e.pos.distanceTo(s.player.body.position) < 16)
         wide = true;
       b.model.position.copy(e.pos);
+      if (e.ai) b.model.scale.setScalar(1.9);
       b.model.rotation.y = Math.atan2(e.facing.x, e.facing.z);
       b.armor.visible = e.kind === 'guard' ? e.shield > 0 : e.armor > 0;
       b.armor.position.z = b.warning.visible && e.kind === 'guard' ? -0.35 : 0;
@@ -344,7 +345,7 @@ export class CombatView {
         b.warning.material.opacity = 0.19 + 0.39 * (1 - e.timer / e.duration);
       }
       const v = b.model.position.clone();
-      v.y += e.spec.radius * 1.55;
+      v.y += e.ai ? 4.6 : e.spec.radius * 1.55;
       v.project(cam);
       if (Math.abs(v.x) > 0.97 || Math.abs(v.y) > 0.92 || v.z > 1) {
         const a = Math.atan2(v.x, v.y);

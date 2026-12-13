@@ -5,6 +5,7 @@ import type { DamageSystem } from './DamageSystem.ts';
 export class Projectiles {
   pool = Array.from({ length: combatRules.projectiles }, () => ({
     life: 0,
+    boss: false,
     pos: new Vec3(),
     v: new Vec3(),
     damage: 0,
@@ -16,6 +17,7 @@ export class Projectiles {
     const shot = this.pool.find((b) => b.life <= 0);
     if (!shot) return;
     shot.pos.copy(e.origin);
+    shot.boss = e.boss;
     shot.v.copy(e.facing);
     shot.v.y = e.aimY;
     shot.v.normalize();

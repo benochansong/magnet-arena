@@ -69,6 +69,7 @@ export class TrainingSession {
     this.time += dt;
     this.collisions.time = this.time;
     this.arena.zone?.update(dt);
+    this.run?.chief?.field();
     this.player.move(input, dt, this.arena, this.field, this.collisions);
     const fieldInput = this.titan.step(input, dt);
     this.field.update(fieldInput, this.player, this.arena, this.collisions, dt);

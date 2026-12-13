@@ -55,6 +55,9 @@ export type Settings = {
   mission?: number;
   arena?: number;
   practice?: boolean;
+  challenge?: boolean;
+  bossPhase?: number;
+  build?: number;
 };
 import { quotas, trials as worlds, hints, names } from '../world/Worlds.ts';
 export const stages = [
@@ -73,9 +76,9 @@ export const stages = [
   boss: {
     id: String(boss),
     kind: 'titan' as Kind,
-    temporary: true,
+    temporary: false,
     clear: 'boss-and-support',
-    points: 2000 + i * 750,
+    points: [2000, 3000, 4000, 5000, 10000][i],
   },
 }));
 export const traits = [
@@ -236,6 +239,7 @@ export function wavePlan(n: number, settings: Settings) {
 }
 export type Plan = ReturnType<typeof wavePlan>;
 import { trials } from '../evolution/Database.ts';
+import { tests as bossTests } from '../boss/Patterns.ts';
 export const scenarios = [
   'WAVE FLOW',
   'DIFFICULTY SCALE',
@@ -248,8 +252,9 @@ export const scenarios = [
   'FULL CAMPAIGN',
   ...trials,
   ...worlds,
+  ...bossTests,
 ];
 export const starts = [
   1, 1, 19, 14, 1, 5, 10, 31, 1, 1, 20, 6, 17, 7, 6, 16, 16, 11, 18, 19, 1, 31,
-  1, 6, 11, 16, 21, 23, 5, 31, 1,
+  1, 6, 11, 16, 21, 23, 5, 31, 1, 5, 10, 15, 20, 25, 5, 25, 25, 20, 25, 1, 25,
 ];

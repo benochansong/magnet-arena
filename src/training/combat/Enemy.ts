@@ -30,7 +30,9 @@ export type Credit = {
   enhanced?: boolean;
 };
 import type { Trait } from '../progression/Campaign.ts';
+import type { Boss } from '../boss/Boss.ts';
 export class Enemy {
+  ai?: Boss;
   traits: Trait[] = [];
   boss = false;
   mark = false;

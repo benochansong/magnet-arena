@@ -49,10 +49,20 @@ export function testLinks() {
 }
 export const clock = (t: number) =>
   Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-export function setup(mode: Mode, start: typeof startTraining) {
+import { bosses } from '../boss/Patterns.ts';
+import { builds } from '../evolution/Database.ts';
+export function setup(
+  mode: Mode,
+  start: typeof startTraining,
+  challenge = false
+) {
   const index = Number(new URLSearchParams(location.search).get('test')) - 34;
-  const test =
-    Number.isInteger(index) && scenarios[index] ? index + 34 : undefined;
+  const test = challenge
+    ? 65
+    : Number.isInteger(index) && scenarios[index]
+      ? index + 34
+      : undefined;
+  const bossMenu = challenge || (!!test && test >= 65 && test !== 75);
   const records = new Records(),
     menu = new AudioManager();
   menu.volume = records.prefs.volume / 100;
@@ -67,10 +77,10 @@ export function setup(mode: Mode, start: typeof startTraining) {
   document.body.className = 'training';
   document.body.dataset.progress = 'MODE_SETUP';
   document.body.innerHTML = `<main id="game" class="briefing staging"><section class="run-card">
- <a href="${test ? '?mode=combat' : '?'}">← ${test ? '테스트 목록' : '메인 메뉴'}</a>
- <small>MAGNET ARENA　 /　 ${test ? 'TEST ' + test + '　기록 제외' : 'SURVIVAL WAR'}</small>
- <h1>${test ? scenarios[index] : campaign ? 'CAMPAIGN' : 'ENDLESS SURVIVAL'}</h1>
- <p>${campaign ? '폐공장에서 중앙 통제 시설까지 25웨이브를 돌파하세요.' : '생존하는 동안 전투가 계속됩니다. 31웨이브부터 최고 난이도로 순환합니다.'}<br>5웨이브마다 보스와 지원 부대를 돌파하세요.</p>
+ <a href="${test && !challenge ? '?mode=combat' : '?'}">← ${test && !challenge ? '테스트 목록' : '메인 메뉴'}</a>
+ <small>MAGNET ARENA　 /　 ${challenge ? '훈련 전용 · 기록 제외' : test ? 'TEST ' + test + '　기록 제외' : 'SURVIVAL WAR'}</small>
+ <h1>${challenge ? 'BOSS CHALLENGE' : test ? scenarios[index] : campaign ? 'CAMPAIGN' : 'ENDLESS SURVIVAL'}</h1>
+ <p>${bossMenu ? '보스와 성장 빌드를 골라 한 전투에 도전하세요. 보스의 공격 예고를 피하고 코어가 드러나면 집중 공격하세요.' : campaign ? '폐공장에서 중앙 통제 시설까지 25웨이브를 돌파하세요. 5웨이브마다 보스와 지원 부대가 등장합니다.' : '생존하는 동안 전투가 계속됩니다. 31웨이브부터 난이도 상승이 제한됩니다.'}</p>
  ${campaign ? '' : '<label>경기장 <select id="world-select">' + names.map((name, i) => '<option value="' + (i + 1) + '">' + name + '</option>').join('') + '<option value="0">RANDOM ARENA</option></select></label><p id="world-hint"></p>'}
  ${practice ? '<p>자유 훈련 · 적 없음 · I 강화 · 환경 스위치 사용 가능</p>' : ''}
  <div id="levels">${Object.keys(levels)
@@ -84,7 +94,28 @@ export function setup(mode: Mode, start: typeof startTraining) {
    )
    .join('')}</div>
  <p id="adjust"></p><div id="local-best"></div>
- ${test ? '<p><label>시작 웨이브 <input id="jump" type="number" min="1" max="' + (campaign ? 25 : 999) + '" value="' + starts[index] + '"></label>' + (test === 37 ? '<select id="mission-pick">' + missions.map((m, i) => '<option value="' + i + '">' + m + '</option>').join('') + '</select>' : '') + '</p>' : ''}
+ ${
+   bossMenu
+     ? `<div id="boss-config"><label>보스 <select id="boss-pick">${bosses.map((n, i) => '<option value="' + i + '">' + n + '</option>').join('')}</select></label>
+<label>성장 <select id="kit"><option value="-1">캠페인 권장치</option><option value="0">기본 능력</option>${builds.map((n, i) => '<option value="' + (i + 1) + '">' + n + '</option>').join('')}</select></label>
+${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>'}
+<p id="advice"></p></div>`
+     : test
+       ? '<p><label>시작 웨이브 <input id="jump" type="number" min="1" max="' +
+         (campaign ? 25 : 999) +
+         '" value="' +
+         starts[index] +
+         '"></label>' +
+         (test === 37
+           ? '<select id="mission-pick">' +
+             missions
+               .map((m, i) => '<option value="' + i + '">' + m + '</option>')
+               .join('') +
+             '</select>'
+           : '') +
+         '</p>'
+       : ''
+ }
  <p>WASD 이동　·　좌클릭 유지로 금속 수집　·　우클릭 발사　·　1–5 공격 전환<br>Space 회피　·　E 방어막　·　Q 폭발　·　T 설계도　·　R 조립 및 분해</p>
  <button class="primary" id="deploy">전투 시작 <span>↗</span></button></section></main>`;
   function refresh() {
@@ -99,7 +130,9 @@ export function setup(mode: Mode, start: typeof startTraining) {
       l = levels[level];
     set(
       'adjust',
-      `적 체력 ×${l.hp}　공격 ×${l.damage}　이동 ×${l.speed}　정비 ${l.prep}초　점수 ×${l.score}`
+      bossMenu
+        ? '방향과 범위가 표시되면 대시나 도약으로 회피하세요.'
+        : `적 체력 ×${l.hp}　공격 ×${l.damage}　이동 ×${l.speed}　정비 ${l.prep}초　점수 ×${l.score}`
     );
     set(
       'local-best',
@@ -107,6 +140,30 @@ export function setup(mode: Mode, start: typeof startTraining) {
         ? '훈련 전용 · 정식 최고 기록에 반영되지 않습니다.'
         : `이 브라우저　 /　 ${best.plays}회 · 최고 ${best.score.toLocaleString()}점 · ${campaign ? (best.cleared ? '최단 ' + clock(best.fastest) : '미완주') : 'WAVE ' + best.wave} · 콤보 ${best.combo} · 연쇄 ${best.chain}`
     );
+  }
+  if (bossMenu) {
+    const select = el<HTMLSelectElement>('boss-pick');
+    select.selectedIndex = challenge ? 0 : Math.floor(starts[index] / 5) - 1;
+    const phase = el<HTMLSelectElement>('phase-pick');
+    const update = () => {
+      if (phase) {
+        phase.options[3].disabled = select.selectedIndex !== 4;
+        if (phase.options[3].disabled && phase.value === '4') phase.value = '3';
+      }
+      set(
+        'advice',
+        '권장 강화 ' +
+          (4 + 5 * select.selectedIndex) +
+          '회　·　' +
+          hints[select.selectedIndex]
+      );
+    };
+    if (phase)
+      phase.value = String(
+        test === 74 ? 4 : test === 72 ? 3 : test === 71 ? 2 : 1
+      );
+    select.onchange = update;
+    update();
   }
   if (!campaign) el('world-select').onchange = refresh;
   refresh();
@@ -124,6 +181,23 @@ export function setup(mode: Mode, start: typeof startTraining) {
     if (!test) {
       records.last = level;
       records.write();
+    }
+    if (bossMenu) {
+      const idx = Number(el<HTMLSelectElement>('boss-pick').value);
+      const build = Number(el<HTMLSelectElement>('kit').value);
+      const bossPhase = challenge
+        ? 1
+        : Number(el<HTMLSelectElement>('phase-pick').value);
+      start(undefined, {
+        mode: 'campaign',
+        level,
+        test: challenge ? 65 + idx : test,
+        challenge: true,
+        start: 5 * (idx + 1),
+        build,
+        bossPhase,
+      });
+      return;
     }
     const jump = el<HTMLInputElement>('jump');
     const n = test

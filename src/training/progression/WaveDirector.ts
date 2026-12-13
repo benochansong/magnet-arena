@@ -7,6 +7,7 @@ import type { SurvivalRun } from './SurvivalRun.ts';
 import type { Order } from './Campaign.ts';
 
 type Warning = { order: Order; pos: Vec3; due: number; recover?: Enemy };
+import { Boss } from '../boss/Boss.ts';
 export class WaveDirector {
   run: SurvivalRun;
   queue: Order[];
@@ -214,6 +215,7 @@ export class WaveDirector {
     bot.volatileCore = has('VOLATILE CORE');
     if (has('REGENERATOR')) bot.regen = Math.ceil(bot.hp * 0.3);
     bot.checkpoint.copy(pos);
+    if (o.boss) r.chief = bot.ai = new Boss(r.session, bot);
     c.add(bot);
     this.retries = 0;
   }
@@ -300,6 +302,13 @@ export class WaveDirector {
       if (t >= this.warnings[i].due)
         this.materialize(this.warnings.splice(i, 1)[0]);
     if (t < this.next || !this.queue.length) return;
+    if (
+      r.chief &&
+      (r.chief.intro ||
+        (r.chief.aiming && r.chief.cast.shape === 'ultimate') ||
+        r.chief.state === 'PHASE_TRANSITION')
+    )
+      return;
     if (this.retries >= 24) {
       r.fail('생성 경로 복구 실패 · 재도전해 주세요');
       return;
@@ -313,7 +322,7 @@ export class WaveDirector {
       this.queue.length,
       relief ? 1 : peak ? 4 : 2 + (p.n >= 9 ? 1 : 0)
     );
-    if (p.mission === 1) batch = 1;
+    if (p.mission === 1 || (p.boss && this.queue[0]?.boss)) batch = 1;
     if (
       p.event === 'EMERGENCY REINFORCEMENT' &&
       r.eventDone &&

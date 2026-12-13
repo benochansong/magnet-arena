@@ -217,6 +217,7 @@ export class World {
   }
   stop() {
     this.shutdown = true;
+    this.platform?.angularVelocity.setZero();
     this.door(false);
     for (const z of this.zones) z.state = 'DISABLED';
     this.reset();
@@ -308,8 +309,11 @@ export class World {
       if (z.period) {
         z.timer -= dt;
         if (z.timer <= 0) {
-          if (z.state === 'IDLE') this.trigger(z);
-          else if (z.state === 'WARNING') {
+          if (z.state === 'IDLE') {
+            if (r.chief?.aiming && r.chief.cast.shape === 'ultimate')
+              z.timer = 2;
+            else this.trigger(z);
+          } else if (z.state === 'WARNING') {
             z.state = 'ACTIVE';
             z.timer = z.duration;
             z.hits.clear();

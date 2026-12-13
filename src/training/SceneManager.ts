@@ -385,6 +385,7 @@ export class SceneManager {
         b.mesh.setMatrixAt(i, part.matrixWorld);
         const m = a.metals[part.parent!.userData.metalIndex];
         if (!m.durability) tint.setRGB(0.35, 0.26, 0.23);
+        else if (m.bossOwner) tint.setRGB(2, 0.32, 0.48);
         else if (m.assembly) tint.setRGB(1.3, 1.64, 1.7);
         else if (m.state === 'ORBITING') {
           if (m.durability < m.maxDurability * 0.4)

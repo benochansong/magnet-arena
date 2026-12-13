@@ -200,8 +200,12 @@ for (const mode of ['campaign', 'endless'])
             r,
             c.enemies.find((e) => e.boss)
           );
+          assert.equal(r.director.queue.length, 0);
+          assert.ok(r.director.warnings.every((w) => w.recover));
+          const survivors = c.living;
           r.clear();
-          assert.ok(r.active);
+          assert.equal(r.active, survivors > 0 || r.director.pending > 0);
+          assert.equal(r.reports.at(-1).won, true);
         }
         accelerate(r);
         peak = Math.max(peak, old.arena.metals.length);

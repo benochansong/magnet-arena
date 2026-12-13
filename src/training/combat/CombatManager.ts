@@ -99,6 +99,8 @@ export class CombatManager {
     return this.s.run ? { ...base, interval: 1 } : base;
   }
   canAttack(e: Enemy) {
+    const boss = this.s.run?.chief;
+    if (boss?.aiming && boss.cast.shape === 'ultimate') return false;
     let active = 0;
     for (const other of this.enemies)
       if (other.committed) {
@@ -355,7 +357,8 @@ export class CombatManager {
     const repel = s.field.firedAt === s.time;
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      this.update(e, dt);
+      if (e.ai) e.ai.tick(dt);
+      else this.update(e, dt);
       const d = e.pos.distanceTo(origin);
       if (
         (s.field.pulling || repel) &&
