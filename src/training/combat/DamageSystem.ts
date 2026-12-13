@@ -36,9 +36,17 @@ export class DamageSystem {
         const s = this.session,
           b = event.body,
           speed = Math.abs(event.contact.getImpactVelocityAlongNormal());
+        const guardMetal = s.collisions.metals.get(b);
+        if (
+          guardMetal?.state === 'ORBITING' ||
+          guardMetal?.state === 'DEPLOYING'
+        ) {
+          s.shield.collision.contact(e, guardMetal, speed);
+          return;
+        }
         if (e.kind === 'striker' && e.state === 'ATTACK' && speed > 4) {
           if (b === s.player.body) {
-            this.hurt(e.spec.damage, e.pos, 7);
+            this.hurt(e.spec.damage * e.chargeScale, e.pos, 7 * e.chargeScale);
             e.enter('RECOVER', 1.5);
           } else if (b.collisionFilterGroup === 4 || b.mass >= 35) {
             e.enter('STAGGER', 1.5);
@@ -127,6 +135,7 @@ export class DamageSystem {
             fast: m.movingShot,
             air: m.airShot,
             counter: m.counter,
+            enhanced: m.enhanced,
           }
         : undefined;
     if (!credit && m.speed < 5) return;
@@ -145,7 +154,8 @@ export class DamageSystem {
     raw: number,
     dir: Vec3,
     credit: Credit | undefined,
-    mass: number
+    mass: number,
+    limit = 180
   ) {
     if (!e.alive) return;
     const s = this.session,
@@ -185,12 +195,12 @@ export class DamageSystem {
     const depth = credit?.depth ?? 0;
     const amount = Math.min(
       e.hp,
-      180,
+      limit,
       Math.max(1, Math.round(raw * Math.min(2, factor) * 0.72 ** depth))
     );
     e.hp -= amount;
     e.flash = 0.2;
-    const heavy = mass >= 25 || raw > 60;
+    const heavy = mass >= 25 || raw > 60 || credit?.enhanced === true;
     const stagger =
       broken ||
       ((e.kind !== 'titan' || heavy) &&
@@ -204,7 +214,10 @@ export class DamageSystem {
       e.stability = e.kind === 'titan' ? 1.8 : 0.68;
       e.credit = credit;
       e.body.velocity.addScaledVector(
-        Math.min(14, amount * 0.28 + mass * 0.14) *
+        Math.min(
+          14,
+          (amount * 0.28 + mass * 0.14) * (credit?.enhanced ? 1.3 : 1)
+        ) *
           (1 - 0.45 * e.spec.resistance),
         dir,
         e.body.velocity
@@ -214,7 +227,7 @@ export class DamageSystem {
       s.field.energy = Math.min(
         config.energy,
         s.field.energy +
-          rules.impactRefund +
+          (credit.mode >= 5 ? 0 : rules.impactRefund) +
           (e.hp === 0 ? rules.killRefund : 0)
       );
       if (s.time > this.expires) {
@@ -231,6 +244,7 @@ export class DamageSystem {
         Number(credit.air) * 15 +
         Number(credit.fast) * 10 +
         Number(credit.counter) * 15 +
+        Number(credit.enhanced) * 35 +
         depth * 15;
       fx.score += Math.round(
         (amount + bonus + (e.hp === 0 ? 100 : 0)) *

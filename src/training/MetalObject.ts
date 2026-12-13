@@ -1,7 +1,13 @@
 import { Body, Box, Cylinder, Material, Sphere, Vec3 } from 'cannon-es';
 import type { MetalSpec } from './GameConfig.ts';
 import type { Group } from 'three';
+import { durability } from './shield/ShieldConfig.ts';
 export class MetalObject {
+  maxDurability: number;
+  durability: number;
+  tempered = false;
+  arriveAt = 0;
+  enhanced = false;
   id: number;
   spec: MetalSpec;
   magnetic: boolean;
@@ -12,6 +18,8 @@ export class MetalObject {
     | 'IDLE'
     | 'ATTRACTING'
     | 'HELD'
+    | 'ORBITING'
+    | 'DEPLOYING'
     | 'LAUNCHED'
     | 'IMPACTED'
     | 'RECOVERING'
@@ -48,6 +56,7 @@ export class MetalObject {
     z: number,
     magnetic = true
   ) {
+    this.maxDurability = this.durability = durability(spec.name, spec.mass);
     this.id = id;
     this.spec = spec;
     this.magnetic = magnetic;

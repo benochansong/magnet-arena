@@ -105,6 +105,15 @@ export const scenarios: {
     name: 'TOTAL WAR',
     counts: { scout: 4, striker: 2, gunner: 3, guard: 2, titan: 1, drone: 6 },
   },
+  { name: 'BULLET STORM', counts: { gunner: 6 } },
+  { name: 'IRON FORTRESS', counts: { striker: 4, titan: 1 } },
+  { name: 'BLADE STORM', counts: { scout: 8, drone: 12 } },
+  { name: 'PERFECT COUNTER', counts: { gunner: 3, striker: 2 } },
+  { name: 'MOBILE DEFENSE', counts: { gunner: 4, scout: 5 } },
+  {
+    name: 'MAGNETIC TOTAL WAR',
+    counts: { scout: 4, striker: 3, gunner: 4, guard: 2, titan: 1, drone: 6 },
+  },
 ];
 export const combatRules = {
   chargeSpeed: 16,

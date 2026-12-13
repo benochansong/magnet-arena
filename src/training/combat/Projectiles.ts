@@ -11,7 +11,7 @@ export class Projectiles {
   }));
   result = new RaycastResult();
   end = new Vec3();
-  intercept?: (from: Vec3, to: Vec3) => boolean;
+  intercept?: (from: Vec3, to: Vec3, power: number, limit: number) => boolean;
   fire(e: Enemy) {
     const shot = this.pool.find((b) => b.life <= 0);
     if (!shot) return;
@@ -29,18 +29,20 @@ export class Projectiles {
       if (b.life <= 0) continue;
       b.pos.addScaledVector(dt, b.v, this.end);
       this.result.reset();
-      if (this.intercept?.(b.pos, this.end)) {
+      const hit = s.arena.physics.world.raycastClosest(
+        b.pos,
+        this.end,
+        { collisionFilterMask: 7 },
+        this.result
+      );
+      const limit = hit
+        ? this.result.distance / Math.max(1e-7, b.pos.distanceTo(this.end))
+        : 1;
+      if (this.intercept?.(b.pos, this.end, b.damage, limit)) {
         b.life = 0;
         continue;
       }
-      if (
-        s.arena.physics.world.raycastClosest(
-          b.pos,
-          this.end,
-          { collisionFilterMask: 7 },
-          this.result
-        )
-      ) {
+      if (hit) {
         if (this.result.body === s.player.body)
           damage.hurt(b.damage, b.pos, 1.8);
         b.life = 0;

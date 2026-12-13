@@ -13,6 +13,8 @@ export interface Command {
   right?: boolean;
   released?: boolean;
   cycle?: boolean;
+  shield?: boolean;
+  shieldMode?: boolean;
   attack?: number;
   selected?: number;
   sprint?: boolean;
@@ -267,6 +269,7 @@ export class PlayerController {
         speed = sprint ? config.sprintSpeed : config.moveSpeed;
       const acceleration =
         config.acceleration *
+        (f.shield?.engaged && f.shield.mode === 1 ? 0.87 : 1) *
         (sprint ? 1 - 0.1 * Math.min(1, f.mass / config.capacity) : 1);
       this.steer(
         x * speed,

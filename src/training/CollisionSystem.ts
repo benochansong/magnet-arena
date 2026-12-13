@@ -2,8 +2,10 @@ import type { Body, ContactEquation } from 'cannon-es';
 import type { ArenaManager, Target } from './ArenaManager.ts';
 import { config } from './GameConfig.ts';
 import type { MetalObject } from './MetalObject.ts';
+import type { GuardCue } from './shield/ShieldConfig.ts';
 export interface Cue {
   type:
+    | GuardCue
     | 'pull'
     | 'shot'
     | 'impact'
@@ -98,7 +100,13 @@ export class CollisionSystem {
             item.state = 'IMPACTED';
             item.impactUntil = this.time + 0.09;
           }
-        if (target && m.magnetic) this.hit(m, target, speed);
+        if (
+          target &&
+          m.magnetic &&
+          m.state !== 'DEPLOYING' &&
+          m.state !== 'ORBITING'
+        )
+          this.hit(m, target, speed);
         else if (this.events.length < 24) {
           const p = m.body.position;
           this.events.push({

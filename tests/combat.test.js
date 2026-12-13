@@ -30,11 +30,11 @@ function place(body, x, y, z) {
   body.aabbNeedsUpdate = true;
   body.wakeUp();
 }
-test('seven rosters, valid spawns, movement, group attack budget and real player damage', () => {
+test('thirteen rosters, valid spawns, movement, group attack budget and real player damage', () => {
   for (let i = 0; i < scenarios.length; i++) {
     const s = game(i, 0),
       c = s.combat;
-    assert.equal(c.living, [5, 3, 4, 3, 4, 10, 18][i]);
+    assert.equal(c.living, [5, 3, 4, 3, 4, 10, 18, 6, 5, 20, 5, 9, 20][i]);
     for (const e of c.enemies)
       assert.ok(clearPoint(e.pos.x, e.pos.z, e.spec.radius));
     const first = c.enemies[0].pos.clone();

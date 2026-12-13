@@ -11,7 +11,7 @@ test('offline combat menu, physical input, defeat, restart, scenario chooser', a
   await context.setOffline(true);
   await page.goto(pathToFileURL(resolve('dist/index.html')).href);
   await page.locator('#battle-link').click();
-  await expect(page.locator('#missions button')).toHaveCount(7);
+  await expect(page.locator('#missions button')).toHaveCount(13);
   await page.locator('#difficulty').selectOption('hard');
   await page.locator('[data-scenario="6"]').click();
   await expect(page.locator('#battle-info')).toContainText('잔여 18');

@@ -189,7 +189,7 @@ export class EffectsManager {
     }
     this.outlines.forEach((b, i) => {
       const item = m.held[i];
-      b.visible = !!item;
+      b.visible = !!item && !m.shield?.engaged;
       if (item) {
         b.box.setFromObject(item.model!);
         (b.material as T.LineBasicMaterial).color.setHex(
@@ -199,7 +199,7 @@ export class EffectsManager {
     });
     for (const item of a.metals) {
       const v = item.body.position;
-      if (item.slot >= 0 && d < this.dots.length) {
+      if (item.slot >= 0 && !m.shield?.engaged && d < this.dots.length) {
         this.coords.set([origin.x, origin.y + 0.7, origin.z, v.x, v.y, v.z], n);
         n += 6;
         const k = (time * 1.6 + item.id * 0.13) % 1;

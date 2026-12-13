@@ -32,6 +32,8 @@ export class CombatManager {
     this.s = s;
     this.options = options;
     this.nav = new Navigation(s.arena);
+    this.shots.intercept = (from, to, power, limit) =>
+      s.shield.collision.projectile(from, to, power, limit);
     this.damage = new DamageSystem(s, options.level);
     const counts = scenarios[options.scenario].counts;
     const roster = Object.entries(counts).flatMap(([k, n]) =>
@@ -67,6 +69,7 @@ export class CombatManager {
       )
         continue;
       const e = new Enemy(kind, id, pos);
+      if (this.options.scenario === 10) e.cooldown = 1.6 + id * 0.95;
       this.enemies.push(e);
       this.damage.bind(e);
       this.s.arena.physics.world.addBody(e.body);
@@ -178,12 +181,17 @@ export class CombatManager {
         aligned &&
         this.nav.visible(e.origin, p) &&
         Math.abs(delta.y) < (e.slam ? 0.99 : 1.65)
-      )
-        this.damage.hurt(
-          e.slam ? rules.slamDamage : e.spec.damage,
-          e.origin,
-          e.kind === 'guard' || e.kind === 'titan' ? 8 : 2
-        );
+      ) {
+        const damage = e.slam
+          ? rules.slamDamage
+          : this.s.shield.collision.melee(e);
+        if (damage > 0)
+          this.damage.hurt(
+            damage,
+            e.origin,
+            e.kind === 'guard' || e.kind === 'titan' ? 8 : 2
+          );
+      }
       if (e.slam) {
         this.emit(e, 'slam');
         e.nextSlam = this.s.time + 5;
@@ -231,8 +239,12 @@ export class CombatManager {
               ? 0.4
               : 0.09
         );
-        e.cooldown = e.spec.interval * this.level.interval;
+        e.cooldown =
+          this.options.scenario === 10
+            ? 4.75
+            : e.spec.interval * this.level.interval;
         e.burst = 0;
+        e.chargeScale = 1;
         if (e.kind === 'striker') this.emit(e, 'rush');
         this.attack(e, dt);
       }

@@ -382,3 +382,105 @@
 .battle #settings .actions {
   flex-wrap: wrap;
 }
+
+#guard,
+#guard-call {
+  position: absolute;
+  pointer-events: none;
+  font: 600 12px/1.65 var(--mono);
+  color: #d3e3e1;
+}
+#guard {
+  right: 18px;
+  bottom: 20px;
+  width: 226px;
+  background: linear-gradient(105deg, #0b191ef5, #0d2227e6);
+  border-right: 2px solid var(--field);
+  padding: 10px 12px;
+  box-shadow: 0 6px 20px #02050925;
+}
+#guard-name,
+#guard-call {
+  color: var(--field, var(--mint));
+  letter-spacing: 0.05em;
+}
+#guard-state,
+#refill-mode {
+  float: right;
+}
+#guard small {
+  font-size: 11px;
+  color: #aec1c0;
+}
+#guard-detail {
+  border-top: 1px solid #405556;
+  margin-top: 5px;
+  padding-top: 6px;
+  font-size: 11px;
+}
+#guard-parts {
+  display: flex;
+  gap: 3px;
+  margin: 4px 0 7px;
+}
+#guard-parts i {
+  flex: 1;
+  height: 5px;
+  background: linear-gradient(
+    90deg,
+    var(--health) var(--left),
+    #394955 var(--left)
+  );
+}
+#guard-bar {
+  background: linear-gradient(90deg, #2b403e 59%, #fff2bc 59% 60%, #2b403e 60%);
+  height: 4px;
+  margin-top: 3px;
+}
+#guard-bar i {
+  display: block;
+  height: 100%;
+  background: #ffe193;
+}
+#guard-call {
+  top: 33%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 17px;
+  text-shadow:
+    0 0 8px #0f3025,
+    0 2px 4px black;
+}
+#missions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.briefing section {
+  width: min(860px, 96vw);
+}
+#missions button {
+  padding: 12px;
+  font-size: 12px;
+}
+#missions button:nth-child(n + 8) strong {
+  color: #ffcd8b;
+}
+@media (max-width: 1190px) {
+  #guard {
+    bottom: 153px;
+    right: 8px;
+    width: 208px;
+    padding: 6px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 740px) {
+  #missions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #guard {
+    bottom: auto;
+    top: 92px;
+    transform-origin: top right;
+    transform: scale(0.83);
+  }
+}

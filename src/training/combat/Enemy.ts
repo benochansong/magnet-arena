@@ -23,6 +23,7 @@ export type Credit = {
   air: boolean;
   fast: boolean;
   counter: boolean;
+  enhanced?: boolean;
 };
 export class Enemy {
   id: number;
@@ -45,6 +46,7 @@ export class Enemy {
   slam = false;
   nextSlam = 0;
   burst = 0;
+  chargeScale = 1;
   range = 0;
   duration = 0;
   credit?: Credit;

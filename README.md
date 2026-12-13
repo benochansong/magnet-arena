@@ -89,3 +89,26 @@ $env:CHROMIUM_EXECUTABLE = 'C:\Program Files\Google\Chrome\Application\chrome.ex
 $env:ARENA_GPU = '1'
 npm run test:e2e
 ```
+
+### 5단계 IRON SHIELD
+
+**전투 테스트 → 08 BULLET STORM**에서 E로 주변 금속을 모아 방어막을 만드세요. 대기 중인 금속이 있다면 먼저 사용합니다. V로 형태를 순환하고 E로 해제합니다. 실제 금속 사이로 탄환이 통과하며 지면 충격파는 C로 피해야 합니다.
+
+| 키 | 방어막 사용 중 |
+| --- | --- |
+| 좌클릭 | 주변 금속으로 빈 슬롯 보충. Esc에서 자동 보충 설정 |
+| 우클릭 | 현재 공격 모드로 발사. 반격 수치가 60 이상이면 5초 안에 한 번 강화 |
+| 1~5 | 정밀 단발 · 고속 연사 · 산탄 · 중량 충전 · 일제 발사 |
+| F / Shift / Space / C | 질주 / 견인 / 회피 또는 견인 취소 / 도약 |
+| Esc | 일시정지, 방어막 잔상·섬광 조절, 재시작 |
+
+| 번호 | 시나리오 | 구성 |
+| --- | --- | --- |
+| 08 | BULLET STORM | 포격 6 |
+| 09 | IRON FORTRESS | 돌진 4, 중장갑 1 |
+| 10 | BLADE STORM | 정찰 8, 드론 12 |
+| 11 | PERFECT COUNTER | 포격 3, 돌진 2. 공격 대기를 순차 적용 |
+| 12 | MOBILE DEFENSE | 포격 4, 정찰 5. 앵커와 장애물 활용 |
+| 13 | MAGNETIC TOTAL WAR | 정찰 4, 돌진 3, 포격 4, 방패 2, 중장갑 1, 드론 6 |
+
+개발 서버에서 `?mode=combat&stress`로 13번을 실행하면 금속 112개, 로봇 36대가 등장합니다. 방어막은 자기장 시험장에서도 사용할 수 있습니다.

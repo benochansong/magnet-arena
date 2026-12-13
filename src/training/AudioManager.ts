@@ -1,5 +1,19 @@
 import type { Cue } from './CollisionSystem.ts';
+import type { ShieldManager } from './shield/ShieldManager.ts';
 const tones: Partial<Record<Cue['type'], number>> = {
+  form: 340,
+  place: 740,
+  block: 860,
+  brace: 88,
+  damage: 250,
+  shatter: 138,
+  collapse: 60,
+  rebuild: 640,
+  perfect: 1280,
+  primed: 1050,
+  counter: 176,
+  disengage: 190,
+  shortage: 175,
   tether: 520,
   boost: 134,
   jump: 275,
@@ -28,6 +42,8 @@ const tones: Partial<Record<Cue['type'], number>> = {
   warning: 435,
 };
 export class AudioManager {
+  ring?: OscillatorNode;
+  ringGain?: GainNode;
   wind?: GainNode;
   air?: OscillatorNode;
   lastPlayed = new Map<string, number>();
@@ -62,13 +78,35 @@ export class AudioManager {
       this.air.type = 'triangle';
       this.air.connect(this.wind).connect(this.master);
       this.air.start();
+      this.ring = this.ctx.createOscillator();
+      this.ring.type = 'triangle';
+      this.ringGain = this.ctx.createGain();
+      this.ringGain.gain.value = 0;
+      this.ring.connect(this.ringGain).connect(this.master);
+      this.ring.start();
     }
     await this.ctx.resume();
     this.update(false);
   }
-  update(pull: boolean, charge = 0, speed = 0, airborne = false) {
+  update(
+    pull: boolean,
+    charge = 0,
+    speed = 0,
+    airborne = false,
+    shield?: ShieldManager
+  ) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    this.ringGain!.gain.setTargetAtTime(shield?.engaged ? 0.048 : 0, t, 0.055);
+    if (shield?.engaged)
+      this.ring!.frequency.setTargetAtTime(
+        73 +
+          shield.spec.rpmDeg * 0.58 -
+          shield.session.field.mass * 0.26 +
+          (shield.ready ? 105 : 0),
+        t,
+        0.08
+      );
     this.wind!.gain.setTargetAtTime(
       Math.max(0, speed - 8) * 0.003 + (airborne ? 0.02 : 0),
       t,
@@ -103,11 +141,22 @@ export class AudioManager {
             : e.type === 'shot'
               ? (heavy ? 135 : 340) / (e.strength ?? 1)
               : 760);
-    const duration = heavy ? 0.23 : 0.12;
+    const duration =
+      e.type === 'perfect' || e.type === 'counter' || e.type === 'primed'
+        ? 0.33
+        : heavy
+          ? 0.23
+          : 0.12;
     o.type = e.type === 'empty' ? 'square' : 'triangle';
     o.frequency.setValueAtTime(pitch, t);
     o.frequency.exponentialRampToValueAtTime(
-      pitch * (e.type === 'tether' || e.type === 'jump' ? 1.8 : 0.24),
+      pitch *
+        (e.type === 'tether' ||
+        e.type === 'jump' ||
+        e.type === 'primed' ||
+        e.type === 'form'
+          ? 1.8
+          : 0.24),
       t + duration
     );
     const dx = e.x - (listener?.x ?? e.x),

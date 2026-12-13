@@ -21,6 +21,8 @@ export class InputManager {
       'ArrowDown',
       'ArrowRight',
       'KeyG',
+      'KeyE',
+      'KeyV',
       'KeyF',
       'KeyC',
       'Space',
@@ -44,6 +46,8 @@ export class InputManager {
       this.keys.add(e.code);
       if (e.repeat) return;
       if (e.code === 'KeyG') this.queue.cycle = true;
+      if (e.code === 'KeyE') this.queue.shield = true;
+      if (e.code === 'KeyV') this.queue.shieldMode = true;
       if (e.code === 'KeyC') this.queue.vault = true;
       if (e.code === 'Space') this.queue.dash = true;
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight')

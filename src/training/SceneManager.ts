@@ -288,6 +288,7 @@ export class SceneManager {
       const group = new T.Group();
       for (const s of m.spec.parts) part(group, s);
       m.model = group;
+      group.userData.metalIndex = this.objects.children.length;
       this.objects.add(group);
     }
     for (const t of a.targets) {
@@ -341,8 +342,24 @@ export class SceneManager {
       this.targets[i].visible = t.hp > 0;
     });
     this.objects.updateMatrixWorld(true);
+    const tint = new T.Color();
     for (const b of this.batches) {
-      b.parts.forEach((part, i) => b.mesh.setMatrixAt(i, part.matrixWorld));
+      b.parts.forEach((part, i) => {
+        b.mesh.setMatrixAt(i, part.matrixWorld);
+        const m = a.metals[part.parent!.userData.metalIndex];
+        if (!m.durability) tint.setRGB(0.35, 0.26, 0.23);
+        else if (m.state === 'ORBITING') {
+          if (m.durability < m.maxDurability * 0.4)
+            tint.setRGB(2.5, 0.68, 0.45);
+          else
+            tint
+              .setHex(field.shield?.ready ? 0xffd463 : field.shield!.spec.color)
+              .multiplyScalar(2.2)
+              .addScalar(0.7);
+        } else tint.setRGB(1, 1, 1);
+        b.mesh.setColorAt(i, tint);
+      });
+      b.mesh.instanceColor!.needsUpdate = true;
       b.mesh.instanceMatrix.needsUpdate = true;
     }
     const pos = p.body.position;

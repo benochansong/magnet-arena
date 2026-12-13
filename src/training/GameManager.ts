@@ -1,4 +1,5 @@
 import './training.css';
+import { ShieldView } from './shield/ShieldView.ts';
 import { MotionView } from './MotionView.ts';
 import { InputManager } from './InputManager.ts';
 import { AimAssist } from './AimAssist.ts';
@@ -29,6 +30,7 @@ export function startTraining(options?: BattleOptions) {
     import.meta.env.DEV && new URLSearchParams(location.search).has('stress')
       ? 112
       : 48;
+  const guard = new ShieldView(scene.scene);
   const battle = options ? new CombatView(scene) : undefined;
   let session = new TrainingSession(count, options),
     paused = false,
@@ -42,6 +44,7 @@ export function startTraining(options?: BattleOptions) {
     ui.bind(session.arena);
     effects.reset();
     motion.bind(session);
+    guard.bind(session.shield);
     if (session.combat) battle!.bind(session.combat);
     scene.camera.shake = 0;
   }
@@ -145,6 +148,7 @@ export function startTraining(options?: BattleOptions) {
     motion.draw(session, scene, input);
     for (const e of session.collisions.events) {
       if (!combat || e.type !== 'hit') ui.cue(e);
+      guard.cue(e);
       battle?.cue(e, session.time);
       if (
         shake &&
@@ -154,7 +158,7 @@ export function startTraining(options?: BattleOptions) {
       audio.play(e, p.body.position);
       if (shake && (e.type === 'land' || e.type === 'bump'))
         scene.camera.shake = e.type === 'land' ? 0.065 : 0.13;
-      effects.cue(e);
+      if (!guard.suppress(e)) effects.cue(e);
       if (shake && e.type === 'shot')
         scene.camera.shake = Math.min(
           0.18,
@@ -166,7 +170,8 @@ export function startTraining(options?: BattleOptions) {
       !paused && (field.pulling || field.chargingHeavy),
       field.charge,
       paused ? 0 : p.speed,
-      !paused && !p.grounded
+      !paused && !p.grounded,
+      paused ? undefined : session.shield
     );
     effects.draw(session.arena, p, field, aim, dt, session.time);
     assist.draw(scene, session.arena, p, field);
@@ -181,6 +186,7 @@ export function startTraining(options?: BattleOptions) {
       assist.selected
     );
     if (combat) battle!.draw(combat, effects);
+    guard.draw();
     scene.renderer.render(scene.scene, scene.camera.camera);
     requestAnimationFrame(frame);
   }
@@ -196,6 +202,7 @@ export function startTraining(options?: BattleOptions) {
         assist,
         motion,
         battle,
+        guard,
       },
     });
   canvas.focus();

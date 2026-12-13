@@ -5,7 +5,9 @@ import { attacks, config } from './GameConfig.ts';
 import type { MetalObject } from './MetalObject.ts';
 import type { PlayerController, Command } from './PlayerController.ts';
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
+import type { ShieldManager } from './shield/ShieldManager.ts';
 export class MagnetSystem {
+  shield?: ShieldManager;
   held: MetalObject[] = [];
   energy = config.energy;
   cooldown = 0;
@@ -59,6 +61,7 @@ export class MagnetSystem {
       m.safeUntil = time + 0.15;
       m.slot = -1;
       m.body.collisionFilterMask = -1;
+      m.body.collisionFilterGroup = 1;
     }
     this.held = [];
     this.grace = 0;
@@ -81,6 +84,7 @@ export class MagnetSystem {
     );
   }
   reason(m: MetalObject, p: PlayerController, a: ArenaManager) {
+    if (!m.durability) return '파손';
     if (!m.magnetic) return '비금속';
     if (this.held.includes(m)) return '제어 중';
     if (this.lock > 0) return '과부하';
@@ -116,19 +120,23 @@ export class MagnetSystem {
       if (this.held.length >= config.slots) break;
       if (this.pullMode === 1 && m.id !== input.selected) continue;
       if (this.mass + m.mass > this.capacity || this.blocked(m, p, a)) continue;
-      const occupied = new Set(this.held.map((x) => x.slot));
-      let slot = 0;
-      while (occupied.has(slot)) slot++;
-      m.slot = slot;
-      m.state = 'ATTRACTING';
-      m.snagTime = 0;
-      m.lastAttacker = null;
-      m.power = 1;
-      m.depth = 0;
-      m.body.collisionFilterMask = ~2;
-      m.body.wakeUp();
-      this.held.push(m);
+      this.take(m);
     }
+  }
+  take(m: MetalObject) {
+    m.enhanced = false;
+    const occupied = new Set(this.held.map((x) => x.slot));
+    let slot = 0;
+    while (occupied.has(slot)) slot++;
+    m.slot = slot;
+    m.state = 'ATTRACTING';
+    m.snagTime = 0;
+    m.lastAttacker = null;
+    m.power = 1;
+    m.depth = 0;
+    m.body.collisionFilterMask = ~2;
+    m.body.wakeUp();
+    this.held.push(m);
   }
   hover(p: PlayerController, a?: ArenaManager, time = 0) {
     const origin = p.body.position,
@@ -190,6 +198,12 @@ export class MagnetSystem {
   }
   ammunition() {
     const list = [...this.held];
+    if (this.shield?.engaged && this.attack === 0) {
+      const p = this.shield.session.player;
+      const forward = (m: MetalObject) =>
+        m.body.position.x * p.facing.x + m.body.position.z * p.facing.z;
+      list.sort((a, b) => forward(b) - forward(a));
+    }
     if (this.attack === 3)
       return list.sort((a, b) => b.mass - a.mass).slice(0, 1);
     if (this.attack === 1 || this.attack === 2)
@@ -262,6 +276,7 @@ export class MagnetSystem {
       this.rapid = false;
       return;
     }
+    const boosted = !!(shots.length && this.shield?.consume());
     this.firedAt = fx.time;
     this.cooldown = fallback ? config.cooldown : mode.cd;
     this.held = this.held.filter((m) => !shots.includes(m));
@@ -282,7 +297,11 @@ export class MagnetSystem {
       m.movingShot = p.fast || !p.grounded || p.speed > config.moveSpeed;
       m.mode = this.attack;
       m.airShot = !p.grounded;
-      m.counter = fx.time - p.lastDodge < 0.85;
+      m.counter = boosted || fx.time - p.lastDodge < 0.85;
+      m.enhanced = boosted;
+      if (boosted)
+        v.scale(Math.min(1.14, config.topSpeed / Math.max(1, v.length())), v);
+      b.collisionFilterGroup = 1;
       b.wakeUp();
       b.collisionFilterMask = -1;
       b.applyImpulse(v.vsub(b.velocity).scale(m.mass), new Vec3(0, 0.024, 0));
@@ -292,7 +311,11 @@ export class MagnetSystem {
       m.creditUntil = fx.time + 2.5;
       m.lastAttacker = 'player';
       m.depth = 0;
-      m.power = fallback ? 1 : mode.factor * (1 + charge * 0.55);
+      m.power = fallback
+        ? 1
+        : mode.factor *
+          (1 + charge * 0.55) *
+          (boosted ? this.shield!.rules.counterDamage : 1);
     });
     const { x, y, z } = p.body.position;
     fx.events.push({
@@ -301,7 +324,7 @@ export class MagnetSystem {
       y,
       z,
       mass: shots.reduce((s, m) => s + m.mass, 0),
-      strength: 1 + charge,
+      strength: 1 + charge + (boosted ? 0.6 : 0),
     });
   }
   update(
@@ -357,8 +380,14 @@ export class MagnetSystem {
       this.trip(p, fx);
       return;
     }
+    this.shield?.input(input, dt);
+    if (this.heat >= config.heatMax) {
+      this.trip(p, fx);
+      return;
+    }
     const before = this.energy;
     if (
+      !this.shield?.engaged &&
       input.pull &&
       this.pullMode !== 2 &&
       (this.mass > config.capacity ||
@@ -383,7 +412,7 @@ export class MagnetSystem {
         attacks[3].cost * (1 + (0.2 * this.heavyTime) / config.chargeMax)
       ) {
         this.cancel();
-        this.release(time);
+        if (!this.shield?.engaged) this.release(time);
         this.warn(p, fx);
       } else if (input.released) {
         if (this.heavyTime >= config.chargeStart)
@@ -399,6 +428,11 @@ export class MagnetSystem {
       this.fire(input, p, a, fx);
     }
     if (input.released || !this.held.length) this.rapid = false;
+    if (this.shield?.engaged) {
+      if (this.heat >= config.heatMax) this.trip(p, fx);
+      else this.shield.drive(dt);
+      return;
+    }
     if (!input.pull) this.chargeTime = 0;
     if (input.pull && !wasHeavy && !input.repel && before === this.energy) {
       if (this.pullMode === 2)
@@ -438,6 +472,7 @@ export class MagnetSystem {
     this.hover(p, a, time);
   }
   trip(p: PlayerController, fx: CollisionSystem) {
+    this.shield?.stop(true);
     this.lock = config.heatLock;
     this.release(fx.time);
     this.cancel();
