@@ -31,6 +31,7 @@ export class ShieldManager {
   closing: GuardState = 'RELEASING';
   blocks = 0;
   perfects = 0;
+  perfectCharge = false;
   counters = 0;
   formation = new ShieldFormation();
   collision: ShieldCollision;
@@ -186,6 +187,7 @@ export class ShieldManager {
     this.engaged = false;
     this.formed = false;
     this.charge = this.counterUntil = 0;
+    this.perfectCharge = false;
     this.perfectUntil = -1;
     this.nextUse = time + this.rules.cooldown;
     this.closing = collapse ? 'COLLAPSED' : 'RELEASING';
@@ -225,7 +227,10 @@ export class ShieldManager {
   }
   reward(points: number, perfect: boolean, m: MetalObject) {
     this.blocks++;
-    if (perfect) this.perfects++;
+    if (perfect) {
+      this.perfects++;
+      this.perfectCharge = true;
+    }
     this.session.collisions.score += perfect ? 75 : 15;
     this.cue(perfect ? 'perfect' : points >= 30 ? 'brace' : 'block', m);
     const was = this.ready;
@@ -238,6 +243,7 @@ export class ShieldManager {
   consume() {
     if (!this.ready) return false;
     this.counters++;
+    this.perfectCharge = false;
     this.charge = this.counterUntil = 0;
     this.cue('counter');
     return true;
@@ -259,8 +265,10 @@ export class ShieldManager {
       this.start();
     }
     if (!this.engaged) return;
-    if (this.counterUntil && time >= this.counterUntil)
+    if (this.counterUntil && time >= this.counterUntil) {
       this.counterUntil = this.charge = 0;
+      this.perfectCharge = false;
+    }
     if (
       !f.spend(this.cost * dt, (this.spec.heat + f.mass * 0.014) * dt) ||
       f.energy <= 0

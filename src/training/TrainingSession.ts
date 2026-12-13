@@ -6,7 +6,10 @@ import { config } from './GameConfig.ts';
 import { CombatManager, type BattleOptions } from './combat/CombatManager.ts';
 import { ShieldManager } from './shield/ShieldManager.ts';
 import type { ShieldUpgrades } from './shield/ShieldConfig.ts';
+import { BurstManager } from './burst/BurstManager.ts';
+import type { BurstRules } from './burst/BurstConfig.ts';
 export class TrainingSession {
+  burst: BurstManager;
   shield: ShieldManager;
   arena: ArenaManager;
   player = new PlayerController();
@@ -14,8 +17,23 @@ export class TrainingSession {
   collisions: CollisionSystem;
   time = 0;
   combat?: CombatManager;
-  constructor(count = 48, options?: BattleOptions, upgrades?: ShieldUpgrades) {
-    this.arena = new ArenaManager(count, !!options);
+  constructor(
+    count?: number,
+    options?: BattleOptions,
+    upgrades?: ShieldUpgrades,
+    burstRules?: Partial<BurstRules>
+  ) {
+    const index = options?.scenario ?? -1;
+    const dense = index >= 13;
+    const number =
+      count ??
+      (dense
+        ? options?.stress
+          ? 160
+          : [40, 60, 50, 60, 60, 80][index - 13]
+        : 48);
+    this.arena = new ArenaManager(number, !!options, dense);
+    this.burst = new BurstManager(this, burstRules);
     this.arena.physics.world.addBody(this.player.body);
     this.collisions = new CollisionSystem(this.arena);
     this.field.shield = this.shield = new ShieldManager(this, upgrades);
@@ -28,6 +46,7 @@ export class TrainingSession {
     this.collisions.time = this.time;
     this.player.move(input, dt, this.arena, this.field, this.collisions);
     this.field.update(input, this.player, this.arena, this.collisions, dt);
+    this.burst.step(input, dt);
     this.combat?.before(dt);
     this.arena.moveTargets(this.time, dt);
     this.arena.constrain();
@@ -42,7 +61,10 @@ export class TrainingSession {
     if (this.combat) {
       this.shield.collision.after();
       this.combat.after();
-      if (this.combat.result) this.shield.stop(this.player.hp <= 0);
+      if (this.combat.result) {
+        this.shield.stop(this.player.hp <= 0);
+        this.burst.clear();
+      } else if (this.player.state === 'STAGGER') this.burst.cancel();
     } else this.arena.course.update(this.player.body.position, this.time);
   }
 }

@@ -3,6 +3,7 @@ import { box, catalog, config, targets } from './GameConfig.ts';
 import { PhysicsWorld } from './PhysicsWorld.ts';
 import { MetalObject } from './MetalObject.ts';
 import { Course } from './Course.ts';
+import { clearPoint } from './combat/Navigation.ts';
 export interface Target {
   name: string;
   body: Body;
@@ -14,11 +15,15 @@ export interface Target {
   kick: Vec3;
 }
 export class ArenaManager {
-  physics = new PhysicsWorld();
+  physics: PhysicsWorld;
   course = new Course();
   metals: MetalObject[] = [];
   targets: Target[] = [];
-  constructor(count = 48, combat = false) {
+  constructor(count = 48, combat = false, dense = false) {
+    this.physics = new PhysicsWorld(dense);
+    // A wall's bounding sphere covers the arena. In crowded missions use
+    // actual world-axis extents to reject pairs before compound shape tests.
+    if (dense) this.physics.world.broadphase.useBoundingBoxes = true;
     for (let i = 0; i < count; i++) {
       const index = i % catalog.length,
         row = Math.floor(i / catalog.length),
@@ -46,7 +51,54 @@ export class ArenaManager {
         x = 11 + (index === 3 ? 0 : index === 7 ? 2 : 4);
         z = 4;
       }
-      this.add(new MetalObject(i, spec, x, z));
+      if (dense) {
+        // Progressive spiral fills the inner arena first without stacking large bodies.
+        const metal = new MetalObject(i, catalog[i % 13], 0, 0),
+          r = metal.body.boundingRadius;
+        for (let j = 0; j < 2400; j++) {
+          const angle = (i * 29 + j) * 2.39996;
+          // Keep an inner set in reach, with additional stock distributed
+          // near the approaches instead of touching in one enormous pile.
+          const radius =
+            i < 44
+              ? 3 + Math.sqrt(j) * 0.73
+              : 14.6 + ((i * 7.35 + j * 1.75) % 12);
+          x = Math.cos(angle) * radius;
+          z = 3 + Math.sin(angle) * radius;
+          if (
+            !clearPoint(x, z, r + 0.15) ||
+            [
+              [-8, 2],
+              [11, 6],
+              [18, -6],
+            ].some(([a, b]) => Math.hypot(a - x, b - z) < 1.3 + r)
+          )
+            continue;
+          if (
+            this.metals.some(
+              (m) =>
+                Math.hypot(m.spawn.x - x, m.spawn.z - z) <
+                r + m.body.boundingRadius + 0.22
+            )
+          )
+            continue;
+          const body = metal.body;
+          body.updateAABB();
+          metal.spawn.set(
+            x,
+            body.position.y - body.aabb.lowerBound.y + 0.001,
+            z
+          );
+          body.position.copy(metal.spawn);
+          body.previousPosition.copy(metal.spawn);
+          body.aabbNeedsUpdate = true;
+          body.sleep();
+          this.add(metal);
+          break;
+        }
+        if (this.metals.length !== i + 1)
+          throw Error('No valid metal placement');
+      } else this.add(new MetalObject(i, spec, x, z));
     }
     for (const [x, z] of [
       [-8, 2],

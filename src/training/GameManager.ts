@@ -1,4 +1,6 @@
 import './training.css';
+import { BurstView } from './burst/BurstView.ts';
+import { burstLabels } from './burst/BurstConfig.ts';
 import { ShieldView } from './shield/ShieldView.ts';
 import { MotionView } from './MotionView.ts';
 import { InputManager } from './InputManager.ts';
@@ -27,10 +29,14 @@ export function startTraining(options?: BattleOptions) {
     assist = new AimAssist(scene.scene),
     motion = new MotionView(scene);
   const count =
-    import.meta.env.DEV && new URLSearchParams(location.search).has('stress')
-      ? 112
-      : 48;
+    (options?.scenario ?? -1) >= 13
+      ? undefined
+      : import.meta.env.DEV &&
+          new URLSearchParams(location.search).has('stress')
+        ? 112
+        : 48;
   const guard = new ShieldView(scene.scene);
+  const burst = new BurstView(scene.scene);
   const battle = options ? new CombatView(scene) : undefined;
   let session = new TrainingSession(count, options),
     paused = false,
@@ -40,11 +46,12 @@ export function startTraining(options?: BattleOptions) {
   function bind() {
     scene.bind(session.arena);
     scene.batchMetals(session.arena);
-    assist.bind(session.arena, scene.scene);
+    assist.bind();
     ui.bind(session.arena);
     effects.reset();
     motion.bind(session);
     guard.bind(session.shield);
+    burst.bind(session.burst);
     if (session.combat) battle!.bind(session.combat);
     scene.camera.shake = 0;
   }
@@ -54,6 +61,7 @@ export function startTraining(options?: BattleOptions) {
     paused = !paused;
     input.clear();
     session.field.cancel();
+    session.burst.cancel();
     acc = 0;
     el('settings').hidden = !paused;
     if (paused) {
@@ -108,7 +116,7 @@ export function startTraining(options?: BattleOptions) {
   window.addEventListener('resize', () => scene.resize());
   function frame(now: number) {
     const elapsed = Math.max(0.0001, (now - last) / 1000),
-      dt = paused ? 0 : Math.min(0.1, elapsed);
+      dt = paused ? 0 : burst.delta(Math.min(0.1, elapsed));
     last = now;
     fps += 0.08 * (1 / elapsed - fps);
     if (!paused) scene.tuneResolution(elapsed);
@@ -139,9 +147,8 @@ export function startTraining(options?: BattleOptions) {
       }
     }
     if (combat && battle && battle.version !== combat.damage.debris.version) {
-      scene.bind(session.arena);
-      scene.batchMetals(session.arena);
-      assist.bind(session.arena, scene.scene);
+      scene.refreshMetals(session.arena);
+      assist.bind();
       battle.version = combat.damage.debris.version;
     }
     scene.sync(session.arena, p, session.time, field);
@@ -149,7 +156,24 @@ export function startTraining(options?: BattleOptions) {
     for (const e of session.collisions.events) {
       if (!combat || e.type !== 'hit') ui.cue(e);
       guard.cue(e);
-      battle?.cue(e, session.time);
+      burst.cue(e);
+      if (!(e.type in burstLabels)) battle?.cue(e, session.time);
+      if (
+        shake &&
+        [
+          'pulse',
+          'cone',
+          'overdrive',
+          'discharge',
+          'implode',
+          'core',
+          'cascade',
+        ].includes(e.type)
+      )
+        scene.camera.shake = Math.max(
+          scene.camera.shake,
+          Math.min(0.24, 0.065 + 0.055 * (e.strength ?? 1))
+        );
       if (
         shake &&
         (e.type === 'wound' || e.type === 'destroy' || e.type === 'critical')
@@ -158,7 +182,8 @@ export function startTraining(options?: BattleOptions) {
       audio.play(e, p.body.position);
       if (shake && (e.type === 'land' || e.type === 'bump'))
         scene.camera.shake = e.type === 'land' ? 0.065 : 0.13;
-      if (!guard.suppress(e)) effects.cue(e);
+      if (!guard.suppress(e) && (burst.rich || !(e.type in burstLabels)))
+        effects.cue(e);
       if (shake && e.type === 'shot')
         scene.camera.shake = Math.min(
           0.18,
@@ -187,6 +212,7 @@ export function startTraining(options?: BattleOptions) {
     );
     if (combat) battle!.draw(combat, effects);
     guard.draw();
+    burst.draw();
     scene.renderer.render(scene.scene, scene.camera.camera);
     requestAnimationFrame(frame);
   }
@@ -203,6 +229,7 @@ export function startTraining(options?: BattleOptions) {
         motion,
         battle,
         guard,
+        burst,
       },
     });
   canvas.focus();

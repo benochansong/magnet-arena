@@ -54,6 +54,8 @@ const scrap: MetalSpec[] = [
 ];
 export class Debris {
   version = 0;
+  readonly retired: MetalObject[] = [];
+  private count = 0;
   nextId = 10000;
   pending: { e: Enemy; credit?: Credit; shield: boolean }[] = [];
   queue(e: Enemy, credit?: Credit, isShield = false) {
@@ -66,7 +68,7 @@ export class Debris {
       if (!e.alive && e.body.world) a.physics.world.removeBody(e.body);
       const count = isShield ? 1 : e.spec.parts;
       for (let j = 0; j < count; j++) {
-        if (a.metals.filter((m) => m.debris).length >= combatRules.metalCap) {
+        if (this.count >= combatRules.metalCap) {
           const i = a.metals.findIndex(
             (m) =>
               m.debris &&
@@ -78,6 +80,12 @@ export class Debris {
           const [old] = a.metals.splice(i, 1);
           a.physics.world.removeBody(old.body);
           s.collisions.metals.delete(old.body);
+          this.count--;
+          if (
+            this.retired.length < 24 &&
+            !this.retired.some((m) => m.spec === old.spec)
+          )
+            this.retired.push(old);
           for (const enemy of s.combat!.enemies) enemy.lastHits.delete(old.id);
         }
         const spec = isShield
@@ -90,17 +98,43 @@ export class Debris {
         const dx = isShield ? e.facing.x : Math.sin(angle),
           dz = isShield ? e.facing.z : Math.cos(angle);
         const limit = (n: number) => Math.min(27.9, Math.max(-27.9, n));
-        const m = new MetalObject(
-          this.nextId++,
-          spec,
-          limit(e.pos.x + dx * r),
-          limit(e.pos.z + dz * r)
-        );
+        const x = limit(e.pos.x + dx * r),
+          z = limit(e.pos.z + dz * r);
+        const reusable = this.retired.findIndex((item) => item.spec === spec);
+        const m =
+          reusable < 0
+            ? new MetalObject(this.nextId++, spec, x, z)
+            : this.retired.splice(reusable, 1)[0];
+        if (reusable >= 0) {
+          // Same compound shape and listeners, new part identity and ownership.
+          m.id = this.nextId++;
+          m.spawn.set(x, 1.5, z);
+          m.body.position.copy(m.spawn);
+          m.body.quaternion.set(0, 0, 0, 1);
+          m.body.aabbNeedsUpdate = true;
+          m.body.wakeUp();
+          m.root = undefined;
+          m.lastAttacker = null;
+          m.magnetic = true;
+          m.enhanced = false;
+          m.durability = m.maxDurability;
+          m.creditUntil = 0;
+          m.depth = 0;
+          m.power = 1;
+          m.airShot = m.movingShot = m.counter = false;
+          m.mode = -1;
+        }
         m.body.position.y = Math.max(0.85, e.pos.y) + 0.32 * (j % 3);
+        m.body.previousPosition.copy(m.body.position);
         m.body.velocity.set(dx * 4, 2 + (j % 3), dz * 4);
         m.body.angularVelocity.set(1 + (j % 2), 2, 1);
         m.debris = true;
-        if (credit && credit.depth < 3 && credit.until > s.time) {
+        if (
+          credit &&
+          credit.depth < (credit.root?.rules.depth ?? 3) &&
+          credit.until > s.time
+        ) {
+          m.root = credit.root;
           m.lastAttacker = 'player';
           m.depth = credit.depth + 1;
           m.creditUntil = credit.until;
@@ -112,7 +146,9 @@ export class Debris {
         m.state = 'RECOVERING';
         m.safeUntil = s.time + 0.22;
         a.add(m);
-        s.collisions.register(m);
+        this.count++;
+        if (reusable < 0) s.collisions.register(m);
+        else s.collisions.metals.set(m.body, m);
       }
     }
     this.pending = [];

@@ -3,6 +3,7 @@ import {
   Box,
   GSSolver,
   Material,
+  Plane,
   SAPBroadphase,
   Vec3,
   World,
@@ -15,14 +16,24 @@ export class PhysicsWorld {
     allowSleep: true,
   });
   surface = new Material({ friction: 0.6, restitution: 0.85 });
-  constructor() {
+  constructor(dense = false) {
     const w = this.world;
     w.broadphase = new SAPBroadphase(w);
     (w.solver as GSSolver).iterations = 12;
     w.defaultContactMaterial.friction = 0.36;
     w.defaultContactMaterial.restitution = 0.16;
     const s = config.halfSize;
-    this.block(0, -0.6, 0, 2 * s + 2, 1.2, 2 * s + 2);
+    if (dense) {
+      // Plane/convex contacts avoid repeated box SAT on every resting part.
+      const floor = new Body({
+        material: this.surface,
+        shape: new Plane(),
+        collisionFilterGroup: 4,
+      });
+      floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+      floor.aabbNeedsUpdate = true;
+      w.addBody(floor);
+    } else this.block(0, -0.6, 0, 2 * s + 2, 1.2, 2 * s + 2);
     for (const sign of [-1, 1]) {
       this.block(sign * (s + 0.5), 4, 0, 1, 8, s * 2 + 2);
       this.block(0, 4, sign * (s + 0.5), s * 2 + 2, 8, 1);

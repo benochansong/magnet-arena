@@ -101,6 +101,10 @@ export class EffectsManager {
   cue(e: Cue) {
     if (
       [
+        'burstCharge',
+        'invalid',
+        'full',
+        'fuse',
         'empty',
         'overheat',
         'denied',
@@ -150,7 +154,12 @@ export class EffectsManager {
       s.vy = Math.random() * (e.type === 'jump' ? -3 : 4);
       s.vz = (Math.random() - 0.5) * 6;
       s.life = 0.32;
-      s.electric = e.type === 'critical' || e.type === 'break';
+      s.electric =
+        e.type === 'critical' ||
+        e.type === 'break' ||
+        e.type === 'core' ||
+        e.type === 'overdrive' ||
+        e.type === 'pulse';
     }
   }
   draw(

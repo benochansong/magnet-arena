@@ -16,7 +16,10 @@ export type EnemyState =
   | 'KNOCKBACK'
   | 'DISABLED'
   | 'DEAD';
+import type { AttackRoot } from '../burst/BurstConfig.ts';
 export type Credit = {
+  root?: AttackRoot;
+  source?: 'metal' | 'knockback' | 'wave' | 'core';
   until: number;
   depth: number;
   mode: number;
@@ -47,6 +50,7 @@ export class Enemy {
   nextSlam = 0;
   burst = 0;
   chargeScale = 1;
+  volatileCore = false;
   range = 0;
   duration = 0;
   credit?: Credit;

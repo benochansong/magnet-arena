@@ -114,6 +114,18 @@ export const scenarios: {
     name: 'MAGNETIC TOTAL WAR',
     counts: { scout: 4, striker: 3, gunner: 4, guard: 2, titan: 1, drone: 6 },
   },
+  { name: 'SURROUNDED', counts: { scout: 8, striker: 4 } },
+  { name: 'FOCUSED DESTRUCTION', counts: { guard: 3, striker: 3, titan: 1 } },
+  { name: 'VORTEX STORM', counts: { scout: 6, drone: 12 } },
+  {
+    name: 'CHAIN CATASTROPHE',
+    counts: { scout: 4, striker: 3, gunner: 3, guard: 1, titan: 1, drone: 3 },
+  },
+  { name: 'SHIELD DETONATION', counts: { gunner: 5, striker: 3, guard: 2 } },
+  {
+    name: 'OVERDRIVE WAR',
+    counts: { scout: 5, striker: 3, gunner: 3, guard: 2, titan: 2, drone: 10 },
+  },
 ];
 export const combatRules = {
   chargeSpeed: 16,

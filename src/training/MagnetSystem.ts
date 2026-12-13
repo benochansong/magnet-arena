@@ -125,6 +125,7 @@ export class MagnetSystem {
   }
   take(m: MetalObject) {
     m.enhanced = false;
+    m.root = undefined;
     const occupied = new Set(this.held.map((x) => x.slot));
     let slot = 0;
     while (occupied.has(slot)) slot++;
@@ -277,6 +278,7 @@ export class MagnetSystem {
       return;
     }
     const boosted = !!(shots.length && this.shield?.consume());
+    const root = this.shield?.session.burst.chain.root();
     this.firedAt = fx.time;
     this.cooldown = fallback ? config.cooldown : mode.cd;
     this.held = this.held.filter((m) => !shots.includes(m));
@@ -308,7 +310,8 @@ export class MagnetSystem {
       m.state = 'LAUNCHED';
       m.slot = -1;
       m.safeUntil = fx.time + config.recovery;
-      m.creditUntil = fx.time + 2.5;
+      m.root = root;
+      m.creditUntil = root?.until ?? fx.time + 2.5;
       m.lastAttacker = 'player';
       m.depth = 0;
       m.power = fallback
@@ -338,6 +341,7 @@ export class MagnetSystem {
     for (const m of a.metals) {
       if (m.lastAttacker && time >= m.creditUntil) {
         m.lastAttacker = null;
+        m.root = undefined;
         m.power = 1;
         m.depth = 0;
       }

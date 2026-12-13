@@ -70,6 +70,9 @@ export class CombatManager {
         continue;
       const e = new Enemy(kind, id, pos);
       if (this.options.scenario === 10) e.cooldown = 1.6 + id * 0.95;
+      e.volatileCore =
+        this.options.scenario === 16 ||
+        (this.options.scenario === 18 && id % 3 === 1);
       this.enemies.push(e);
       this.damage.bind(e);
       this.s.arena.physics.world.addBody(e.body);
@@ -319,7 +322,10 @@ export class CombatManager {
         const v = e.body.velocity;
         if (v.length() > 19) v.scale(19 / v.length(), v);
       }
-    if (this.s.player.hp <= 0 || !this.living) {
+    const settling =
+      this.s.burst.chain.pending.length ||
+      this.s.burst.waves.some((w) => w.mode === 5);
+    if (this.s.player.hp <= 0 || (!this.living && !settling)) {
       this.result = this.s.player.hp <= 0 ? 'loss' : 'win';
       const { x, y, z } = this.s.player.body.position;
       this.s.collisions.events.push({ type: this.result, x, y, z });

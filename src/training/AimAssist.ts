@@ -13,11 +13,22 @@ export class AimAssist {
   selection = new T.Box3Helper(new T.Box3(), new T.Color(0xffffff));
   routes: T.Line[] = [];
   ends: T.Mesh[] = [];
-  hints: T.Box3Helper[] = [];
+  outline = new T.LineSegments(
+    new T.BufferGeometry(),
+    new T.LineBasicMaterial({ vertexColors: true })
+  );
+  coords = new T.BufferAttribute(new Float32Array(256 * 24 * 3), 3);
+  colors = new T.BufferAttribute(new Float32Array(256 * 24 * 3), 3);
+  available = new T.Color(0x518e86);
+  heavy = new T.Color(0xd49446);
   ray = new RaycastResult();
 
   constructor(scene: T.Scene) {
-    scene.add(this.selection);
+    this.outline.frustumCulled = false;
+    this.outline.geometry
+      .setAttribute('position', this.coords)
+      .setAttribute('color', this.colors);
+    scene.add(this.selection, this.outline);
     this.selection.visible = false;
     const endpoint = new T.RingGeometry(0.18, 0.24, 18);
     for (let i = 0; i < 3; i++) {
@@ -46,16 +57,7 @@ export class AimAssist {
       this.ends.push(end);
     }
   }
-  bind(a: ArenaManager, scene: T.Scene) {
-    for (const hint of this.hints) {
-      scene.remove(hint);
-      hint.dispose();
-    }
-    this.hints = a.metals.map(() => {
-      const b = new T.Box3Helper(new T.Box3(), new T.Color(0x559a93));
-      scene.add(b);
-      return b;
-    });
+  bind() {
     this.selected = undefined;
     this.target = undefined;
   }
@@ -95,21 +97,35 @@ export class AimAssist {
         (this.target ? view.targets[a.targets.indexOf(this.target)] : null);
     this.selection.visible = !!focus;
     if (focus) this.selection.box.setFromObject(focus);
-    a.metals.forEach((m, i) => {
-      const hint = this.hints[i];
-      hint.visible =
+    let index = 0;
+    for (const m of a.metals) {
+      const visible =
         m.magnetic &&
         m !== this.selected &&
         m.slot < 0 &&
         m.body.position.distanceSquared(p.body.position) < f.range ** 2 &&
         (m.state === 'IDLE' || m.state === 'SLEEPING');
-      if (hint.visible) {
-        hint.box.setFromObject(m.model!);
-        (hint.material as T.LineBasicMaterial).color.setHex(
-          m.mass > f.limit ? 0xd49446 : 0x518e86
-        );
-      }
-    });
+      if (!visible || index + 24 > this.coords.count) continue;
+      const body = m.body;
+      if (body.aabbNeedsUpdate) body.updateAABB();
+      const { lowerBound: min, upperBound: max } = body.aabb;
+      const c = m.mass > f.limit ? this.heavy : this.available;
+      for (let corner = 0; corner < 8; corner++)
+        for (let axis = 1; axis <= 4; axis *= 2) {
+          if (corner & axis) continue;
+          for (let v = corner; v <= corner + axis; v += axis) {
+            this.coords.setXYZ(
+              index,
+              v & 1 ? max.x : min.x,
+              v & 2 ? max.y : min.y,
+              v & 4 ? max.z : min.z
+            );
+            this.colors.setXYZ(index++, c.r, c.g, c.b);
+          }
+        }
+    }
+    this.outline.geometry.setDrawRange(0, index);
+    if (index) this.coords.needsUpdate = this.colors.needsUpdate = true;
     const ammo = f.ammunition(),
       item = ammo[0],
       spread = f.attack === 2 && ammo.length > 1;

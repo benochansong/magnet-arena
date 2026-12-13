@@ -278,7 +278,7 @@ export class SceneManager {
     this.shadows = new T.InstancedMesh(
       this.shadowGeometry,
       this.shadowMaterial,
-      a.metals.length + 1
+      a.metals.length + 1 + 72
     );
     this.shadows.frustumCulled = false;
     this.scene.add(this.shadows);
@@ -302,7 +302,21 @@ export class SceneManager {
       part(g, box(0.7, 0.32, 0.09, 0xffa143, 0, 0.58, 0.61));
     }
   }
+  // Reuse the scene graph and GPU buffers across simultaneous core deaths.
+  refreshMetals(a: ArenaManager) {
+    this.objects.clear();
+    for (const m of a.metals) {
+      if (!m.model) {
+        m.model = new T.Group();
+        for (const piece of m.spec.parts) part(m.model, piece);
+      }
+      m.model.userData.metalIndex = this.objects.children.length;
+      this.objects.add(m.model);
+    }
+    this.batchMetals(a);
+  }
   batchMetals(a: ArenaManager) {
+    for (const b of this.batches) b.mesh.count = 0;
     const groups = new Map<string, T.Mesh[]>();
     for (const m of a.metals)
       m.model!.traverse((part) => {
@@ -316,11 +330,27 @@ export class SceneManager {
       });
     this.camera.ray.layers.enable(1);
     for (const parts of groups.values()) {
+      const reuse = this.batches.find(
+        (b) =>
+          b.mesh.geometry === parts[0].geometry &&
+          b.mesh.material === parts[0].material
+      );
+      if (reuse && parts.length <= reuse.mesh.instanceMatrix.count) {
+        reuse.mesh.count = parts.length;
+        reuse.parts = parts;
+        continue;
+      }
+      if (reuse) {
+        reuse.mesh.removeFromParent();
+        reuse.mesh.dispose();
+        this.batches.splice(this.batches.indexOf(reuse), 1);
+      }
       const mesh = new T.InstancedMesh(
         parts[0].geometry,
         parts[0].material,
-        parts.length
+        parts.length + 144
       );
+      mesh.count = parts.length;
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       this.scene.add(mesh);
@@ -344,6 +374,7 @@ export class SceneManager {
     this.objects.updateMatrixWorld(true);
     const tint = new T.Color();
     for (const b of this.batches) {
+      if (!b.mesh.count) continue;
       b.parts.forEach((part, i) => {
         b.mesh.setMatrixAt(i, part.matrixWorld);
         const m = a.metals[part.parent!.userData.metalIndex];
@@ -365,6 +396,7 @@ export class SceneManager {
     const pos = p.body.position;
     this.operator.position.set(pos.x, pos.y - 0.55, pos.z);
     if (this.shadows) {
+      this.shadows.count = a.metals.length + 1;
       const t = this.shadowTransform;
       t.rotation.x = -Math.PI / 2;
       for (let i = 0; i <= a.metals.length; i++) {

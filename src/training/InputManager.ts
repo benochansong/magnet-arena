@@ -22,6 +22,8 @@ export class InputManager {
       'ArrowRight',
       'KeyG',
       'KeyE',
+      'KeyQ',
+      'KeyB',
       'KeyV',
       'KeyF',
       'KeyC',
@@ -46,6 +48,8 @@ export class InputManager {
       this.keys.add(e.code);
       if (e.repeat) return;
       if (e.code === 'KeyG') this.queue.cycle = true;
+      if (e.code === 'KeyB') this.queue.burstMode = true;
+      if (e.code === 'KeyQ') this.queue.burstStart = true;
       if (e.code === 'KeyE') this.queue.shield = true;
       if (e.code === 'KeyV') this.queue.shieldMode = true;
       if (e.code === 'KeyC') this.queue.vault = true;
@@ -55,7 +59,11 @@ export class InputManager {
       if (e.code.startsWith('Digit'))
         this.queue.attack = Number(e.code.slice(-1)) - 1;
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyQ' && this.keys.has(e.code) && active())
+        this.queue.burstEnd = true;
+      this.keys.delete(e.code);
+    });
     canvas.addEventListener('pointermove', (e) => {
       this.pointer = { x: e.clientX, y: e.clientY };
     });

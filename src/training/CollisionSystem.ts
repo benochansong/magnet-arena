@@ -3,8 +3,10 @@ import type { ArenaManager, Target } from './ArenaManager.ts';
 import { config } from './GameConfig.ts';
 import type { MetalObject } from './MetalObject.ts';
 import type { GuardCue } from './shield/ShieldConfig.ts';
+import type { BurstCue } from './burst/BurstConfig.ts';
 export interface Cue {
   type:
+    | BurstCue
     | GuardCue
     | 'pull'
     | 'shot'
@@ -81,7 +83,7 @@ export class CollisionSystem {
             source &&
             dest.magnetic &&
             dest.slot < 0 &&
-            source.depth < 3 &&
+            source.depth < (source.root?.rules.depth ?? 3) &&
             (!dest.lastAttacker || dest.depth > source.depth + 1)
           ) {
             dest.depth = source.depth + 1;
@@ -125,7 +127,9 @@ export class CollisionSystem {
     if (t.hp <= 0 || this.time - (this.last.get(key) ?? -10) < 0.28) return;
     this.last.set(key, this.time);
     const credited = m.lastAttacker && m.creditUntil > this.time;
-    const gain = credited ? m.power * Math.pow(0.72, m.depth) : 1;
+    const gain = credited
+      ? m.power * Math.pow(m.root?.rules.decay ?? 0.72, m.depth)
+      : 1;
     const damage = Math.min(
       t.hp,
       180,

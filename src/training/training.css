@@ -484,3 +484,86 @@
     transform: scale(0.83);
   }
 }
+
+#burst-hud,
+#burst-message {
+  position: absolute;
+  pointer-events: none;
+  font: 600 12px/1.7 var(--mono);
+  color: #c2d7d8;
+}
+#burst-hud {
+  right: 18px;
+  top: 95px;
+  width: 226px;
+  background: linear-gradient(105deg, #0b191ef5, #0d2227e6);
+  border-right: 2px solid var(--wave);
+  padding: 8px 12px;
+}
+#burst-name {
+  color: var(--wave);
+}
+#burst-status {
+  float: right;
+  color: #fff;
+}
+#burst-meter {
+  height: 3px;
+  background: #43565c;
+  margin: 4px 0;
+}
+#burst-meter i {
+  display: block;
+  height: 100%;
+  background: var(--wave);
+  box-shadow: 0 0 7px var(--wave);
+}
+#burst-hud small {
+  font-size: 11px;
+}
+#burst-message {
+  left: 50%;
+  top: 21%;
+  transform: translateX(-50%);
+  color: #fff0b4;
+  letter-spacing: 0.12em;
+  font-size: 17px;
+  text-shadow:
+    0 2px 4px #05121e,
+    0 0 12px #ffb548;
+}
+#missions button:nth-child(n + 14) strong {
+  color: #bdb2ff;
+}
+.briefing section {
+  width: min(1080px, 96vw);
+}
+#missions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#missions button:last-child {
+  grid-column: span 2;
+}
+@media (max-width: 980px) {
+  #missions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #burst-hud {
+    transform: scale(0.85);
+    transform-origin: top right;
+    right: 8px;
+  }
+}
+@media (max-width: 740px) {
+  #missions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #burst-hud {
+    top: 175px;
+    transform: scale(0.76);
+  }
+  #guard {
+    top: 62px;
+    transform: scale(0.76);
+  }
+}

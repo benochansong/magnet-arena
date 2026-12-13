@@ -56,6 +56,30 @@ export class DamageSystem {
         if (speed < 3.5) return;
         const m = s.collisions.metals.get(b);
         if (m && m.magnetic && m.slot < 0) {
+          const relay = e.credit;
+          if (
+            e.state === 'KNOCKBACK' &&
+            relay?.root &&
+            relay.until > s.time &&
+            relay.depth < relay.root.rules.depth &&
+            !m.lastAttacker &&
+            e.body.velocity.dot(m.body.position.vsub(e.pos)) > 0
+          ) {
+            m.root = relay.root;
+            m.lastAttacker = 'player';
+            m.creditUntil = relay.until;
+            m.mode = relay.mode;
+            m.depth = relay.depth + 1;
+            m.power = 1;
+            m.enhanced = false;
+            m.movingShot = relay.fast;
+            m.airShot = relay.air;
+            m.counter = relay.counter;
+            m.safeUntil = s.time + config.recovery;
+            m.state = 'RECOVERING';
+            e.credit = undefined;
+            return;
+          }
           const dir = m.body.velocity.vsub(e.body.velocity);
           dir.y = 0;
           dir.normalize();
@@ -65,12 +89,16 @@ export class DamageSystem {
         if (
           e.credit &&
           e.credit.until > s.time &&
-          e.credit.depth < 3 &&
+          e.credit.depth < (e.credit.root?.rules.depth ?? 3) &&
           other?.alive &&
           speed > 5 &&
           e.state === 'KNOCKBACK'
         ) {
-          const credit = { ...e.credit, depth: e.credit.depth + 1 };
+          const credit: Credit = {
+            ...e.credit,
+            depth: e.credit.depth + 1,
+            source: 'knockback',
+          };
           const dir = other.pos.vsub(e.pos);
           dir.normalize();
           this.hit(
@@ -126,9 +154,11 @@ export class DamageSystem {
         (!m.lastAttacker || m.creditUntil <= blockedUntil))
     )
       return;
-    const credit =
+    const credit: Credit | undefined =
       m.lastAttacker === 'player' && m.creditUntil > time
         ? {
+            root: m.root,
+            source: 'metal',
             until: m.creditUntil,
             depth: m.depth,
             mode: m.mode,
@@ -167,22 +197,35 @@ export class DamageSystem {
     let factor = rear ? 1.5 : 1,
       label = '',
       broken = false;
+    const root = credit?.root,
+      depth = credit?.depth ?? 0;
+    const wave = credit?.source === 'wave' || credit?.source === 'core';
+    const decay = (root?.rules.decay ?? 0.72) ** depth;
+    const armorHit =
+      raw *
+      decay *
+      (credit?.source === 'wave' && root?.perfect
+        ? root.rules.perfectArmor
+        : 1);
+    const exposed =
+      rear || (e.kind === 'titan' && (e.armor === 0 || e.state === 'RECOVER'));
     if (e.kind === 'guard' && e.shield > 0 && e.state !== 'DISABLED') {
       if (front > 0.52) {
         factor = 0.2;
-        e.shield = Math.max(0, e.shield - Math.round(raw));
+        e.shield = Math.max(0, e.shield - Math.round(armorHit));
         label = 'BLOCK';
         if (!e.shield) {
           this.debris.queue(e, undefined, true);
           broken = true;
-        } else if (raw >= 55) e.enter('DISABLED', 0.72);
+        } else if (armorHit >= 55 || (credit?.mode === 10 && armorHit >= 22))
+          e.enter('DISABLED', 0.72);
       } else if (side) factor = 0.75;
     }
     if (e.kind === 'titan') {
       if (e.armor > 0) {
         e.armor = Math.max(
           0,
-          e.armor - Math.round(raw * (mass >= 25 ? 1 : 0.35))
+          e.armor - Math.round(armorHit * (mass >= 25 ? 1 : 0.35))
         );
         broken = e.armor === 0;
         factor *= 0.65;
@@ -192,18 +235,18 @@ export class DamageSystem {
     }
     if (e.kind === 'scout' && mass < 5) factor *= 1.25;
     if (e.kind === 'striker' && side && e.state === 'ATTACK') factor *= 1.3;
-    const depth = credit?.depth ?? 0;
     const amount = Math.min(
       e.hp,
       limit,
-      Math.max(1, Math.round(raw * Math.min(2, factor) * 0.72 ** depth))
+      Math.max(1, Math.round(raw * Math.min(2, factor) * decay))
     );
     e.hp -= amount;
     e.flash = 0.2;
     const heavy = mass >= 25 || raw > 60 || credit?.enhanced === true;
     const stagger =
       broken ||
-      ((e.kind !== 'titan' || heavy) &&
+      (!wave &&
+        (e.kind !== 'titan' || heavy) &&
         e.stability <= 0 &&
         (heavy || e.spec.resistance < 0.4 || amount > 22));
     if (stagger && e.alive && e.state !== 'DISABLED') {
@@ -218,6 +261,7 @@ export class DamageSystem {
           14,
           (amount * 0.28 + mass * 0.14) * (credit?.enhanced ? 1.3 : 1)
         ) *
+          (root ? root.rules.impulseDecay ** depth : 1) *
           (1 - 0.45 * e.spec.resistance),
         dir,
         e.body.velocity
@@ -228,7 +272,7 @@ export class DamageSystem {
         config.energy,
         s.field.energy +
           (credit.mode >= 5 ? 0 : rules.impactRefund) +
-          (e.hp === 0 ? rules.killRefund : 0)
+          (e.hp === 0 && credit.mode < 9 ? rules.killRefund : 0)
       );
       if (s.time > this.expires) {
         this.combo = 0;
@@ -248,9 +292,13 @@ export class DamageSystem {
         depth * 15;
       fx.score += Math.round(
         (amount + bonus + (e.hp === 0 ? 100 : 0)) *
-          (1 + Math.min(1, this.combo * 0.025))
+          (1 + Math.min(1, this.combo * 0.025)) *
+          (depth && root?.perfect ? root.rules.perfectScore : 1)
       );
-      if (depth) this.chainHits++;
+      if (depth) {
+        this.chainHits++;
+        s.burst.chain.impact(credit, pos);
+      }
       const rank = ranks.get(this.combo);
       if (rank)
         fx.events.push({
@@ -266,6 +314,7 @@ export class DamageSystem {
       e.enter('DEAD');
       e.body.collisionFilterMask = 0;
       e.body.velocity.setZero();
+      s.burst.chain.onKill(e, credit, raw, exposed, mass);
       this.debris.queue(e, credit);
       fx.events.push({
         type: 'destroy',

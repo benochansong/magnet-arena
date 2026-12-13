@@ -2,7 +2,9 @@ import { Body, Box, Cylinder, Material, Sphere, Vec3 } from 'cannon-es';
 import type { MetalSpec } from './GameConfig.ts';
 import type { Group } from 'three';
 import { durability } from './shield/ShieldConfig.ts';
+import type { AttackRoot } from './burst/BurstConfig.ts';
 export class MetalObject {
+  root?: AttackRoot;
   maxDurability: number;
   durability: number;
   tempered = false;
@@ -33,6 +35,8 @@ export class MetalObject {
     this.movingShot = source.movingShot;
     this.airShot = source.airShot;
     this.mode = source.mode;
+    this.root = source.root;
+    this.enhanced = false;
     this.counter = source.counter;
   }
   snagTime = 0;

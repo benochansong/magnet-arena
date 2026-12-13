@@ -1,6 +1,20 @@
 import type { Cue } from './CollisionSystem.ts';
 import type { ShieldManager } from './shield/ShieldManager.ts';
 const tones: Partial<Record<Cue['type'], number>> = {
+  pulse: 122,
+  cone: 202,
+  vortex: 318,
+  implode: 91,
+  overdrive: 74,
+  burstCharge: 540,
+  full: 1050,
+  core: 113,
+  fuse: 827,
+  cascade: 960,
+  discharge: 140,
+  perfectBurst: 1260,
+  scatter: 415,
+  invalid: 120,
   form: 340,
   place: 740,
   block: 860,
@@ -42,6 +56,8 @@ const tones: Partial<Record<Cue['type'], number>> = {
   warning: 435,
 };
 export class AudioManager {
+  voices = 0;
+  gainScale = 1;
   ring?: OscillatorNode;
   ringGain?: GainNode;
   wind?: GainNode;
@@ -58,7 +74,10 @@ export class AudioManager {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.connect(this.ctx.destination);
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -10;
+      limiter.ratio.value = 6;
+      this.master.connect(limiter).connect(this.ctx.destination);
       const ambient = this.ctx.createOscillator(),
         gain = this.ctx.createGain();
       gain.gain.value = 0.025;
@@ -114,16 +133,39 @@ export class AudioManager {
     );
     this.air!.frequency.setTargetAtTime(65 + speed * 6, t, 0.06);
     this.master!.gain.setTargetAtTime(this.muted ? 0 : this.volume, t, 0.03);
-    this.hum!.gain.setTargetAtTime(pull ? 0.09 + charge * 0.05 : 0, t, 0.06);
-    this.field!.frequency.setTargetAtTime(110 + charge * 150, t, 0.07);
+    const burst = shield?.session.burst;
+    const spin = burst?.vortex;
+    const level = burst?.charging ? burst.level : 0;
+    this.gainScale = burst?.rules.volume ?? 1;
+    this.hum!.gain.setTargetAtTime(
+      spin
+        ? 0.08
+        : level
+          ? 0.06 + level * 0.06
+          : pull
+            ? 0.09 + charge * 0.05
+            : 0,
+      t,
+      0.06
+    );
+    this.field!.frequency.setTargetAtTime(
+      spin
+        ? 190 + Math.sin(t * 16) * 60
+        : level
+          ? 150 + level * 470
+          : 110 + charge * 150,
+      t,
+      0.07
+    );
   }
   play(e: Cue, listener?: { x: number; z: number }) {
-    if (this.ctx?.state !== 'running') return;
+    if (this.ctx?.state !== 'running' || this.voices >= 18) return;
     const c = this.ctx,
       t = c.currentTime;
     if (e.type === 'impact' && t - this.last < 0.08) return;
     if (e.type === 'impact') this.last = t;
     if (t - (this.lastPlayed.get(e.type) ?? -1) < 0.075) return;
+    this.voices++;
     const o = c.createOscillator(),
       g = c.createGain(),
       heavy = (e.mass ?? 1) > 24;
@@ -141,8 +183,17 @@ export class AudioManager {
             : e.type === 'shot'
               ? (heavy ? 135 : 340) / (e.strength ?? 1)
               : 760);
-    const duration =
-      e.type === 'perfect' || e.type === 'counter' || e.type === 'primed'
+    const blast = [
+      'pulse',
+      'cone',
+      'discharge',
+      'overdrive',
+      'core',
+      'implode',
+    ].includes(e.type);
+    const duration = blast
+      ? 0.42
+      : e.type === 'perfect' || e.type === 'counter' || e.type === 'primed'
         ? 0.33
         : heavy
           ? 0.23
@@ -164,7 +215,8 @@ export class AudioManager {
     const pan = c.createStereoPanner();
     pan.pan.value = Math.max(-1, Math.min(1, dx / 16));
     g.gain.setValueAtTime(
-      (tones[e.type] ? 0.1 : 0.18) / (1 + Math.hypot(dx, dz) * 0.09),
+      (blast ? 0.22 * this.gainScale : tones[e.type] ? 0.1 : 0.18) /
+        (1 + Math.hypot(dx, dz) * 0.09),
       t
     );
     g.gain.exponentialRampToValueAtTime(0.001, t + duration);
@@ -172,6 +224,7 @@ export class AudioManager {
     o.start();
     o.stop(t + duration);
     o.onended = () => {
+      this.voices--;
       o.disconnect();
       g.disconnect();
       pan.disconnect();
