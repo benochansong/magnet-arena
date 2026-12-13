@@ -2,6 +2,11 @@ import { startCampaign } from './main.js';
 import { startTraining } from './training/GameManager.ts';
 
 import { chooseBattle } from './training/combat/CombatView.ts';
+// Menus dispose their preview and audio on pagehide. Recreate them on a history restore.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && document.body.classList.contains('command'))
+    location.reload();
+});
 const mode = new URLSearchParams(location.search).get('mode');
 import { setup, testLinks } from './training/progression/Setup.ts';
 import { menu, lesson, moreTests } from './training/command/Menu.ts';

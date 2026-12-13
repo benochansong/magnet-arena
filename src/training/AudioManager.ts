@@ -118,8 +118,10 @@ export class AudioManager {
   cycle = 0;
   mix() {
     if (!this.ctx) return;
-    for (const [key, b] of this.buses)
+    for (const [key, b] of this.buses) {
+      b.gain.cancelScheduledValues(this.ctx.currentTime);
       b.gain.setTargetAtTime(this.levels[key], this.ctx.currentTime, 0.035);
+    }
   }
   clear(key: Channel) {
     if (!this.ctx) return;
@@ -403,6 +405,7 @@ export class AudioManager {
       0.07
     );
   }
+  private lastDuck = -1;
   play(e: Cue, listener?: { x: number; z: number }) {
     const alarm = ['warning', 'charge', 'overheat', 'perfect'].includes(e.type);
     if (
@@ -420,6 +423,15 @@ export class AudioManager {
         ? (e.label ?? e.type)
         : e.type;
     if (t - (this.lastPlayed.get(key) ?? -1) < 0.075) return;
+    if (alarm && t - this.lastDuck > 0.12) {
+      const gain = this.buses.get('music')?.gain;
+      if (gain) {
+        gain.cancelScheduledValues(t);
+        gain.setTargetAtTime(this.levels.music * 0.52, t, 0.018);
+        gain.setTargetAtTime(this.levels.music, t + 0.23, 0.13);
+        this.lastDuck = t;
+      }
+    }
     this.voices++;
     const o = c.createOscillator(),
       g = c.createGain(),

@@ -231,12 +231,14 @@ export class RunView {
     el('outcome').hidden = true;
     const number = String(p.n).padStart(2, '0'),
       seconds = Math.ceil(r.timer);
-    document.querySelector('.brand small')!.textContent =
+    const brand = document.querySelector('.brand small')!;
+    const label =
       (r.settings.test
         ? 'TEST ' + r.settings.test
         : r.settings.mode.toUpperCase()) +
       ' / ' +
       r.settings.level.toUpperCase();
+    if (brand.textContent !== label) brand.textContent = label;
     set(
       'scores',
       (r.settings.practice
@@ -279,8 +281,9 @@ export class RunView {
         '--stops',
         r.plan.stage.id === 5 ? '25%' : '35%'
       );
-      el('leader').firstElementChild!.textContent =
-        p.name + '　' + chief.hp + ' / ' + chief.spec.hp;
+      const name = p.name + '　' + chief.hp + ' / ' + chief.spec.hp;
+      const header = el('leader').firstElementChild!;
+      if (header.textContent !== name) header.textContent = name;
       el('leader').lastElementChild!.setAttribute(
         'style',
         'width:' + (chief.hp / chief.spec.hp) * 100 + '%'

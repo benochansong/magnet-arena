@@ -161,7 +161,7 @@ export class SurvivalRun {
         this.growth.unlocks.add(id);
     }
     this.session = this.createStage();
-    if (!settings.test) this.timer = 3.5;
+    if (!settings.test) this.timer = 2.7;
     this.director = new WaveDirector(this);
     this.rewards.start(this.plan.n);
   }
@@ -237,7 +237,7 @@ export class SurvivalRun {
       env: this.session.environment!.stats.kills,
     };
     this.phase = this.plan.boss ? 'BOSS_PREPARE' : 'WAVE_PREPARE';
-    this.timer = 2;
+    this.timer = this.plan.boss || this.settings.test ? 2 : 1.4;
     this.elapsed = 0;
     this.harvest.clear();
     this.coreHp = 300;
@@ -256,8 +256,11 @@ export class SurvivalRun {
       this.plan.boss ? 'elite' : 'start'
     );
   }
+  private preview?: ReturnType<typeof wavePlan>;
   get next() {
-    return wavePlan(this.plan.n + 1, this.settings);
+    if (this.preview?.n !== this.plan.n + 1)
+      this.preview = wavePlan(this.plan.n + 1, this.settings);
+    return this.preview;
   }
   advance() {
     if (
@@ -273,7 +276,7 @@ export class SurvivalRun {
     if (stage) {
       this.session = this.createStage(this.session);
       this.phase = 'STAGE_INTRO';
-      this.timer = this.settings.test ? 1 : 3.5;
+      this.timer = this.settings.test ? 1 : 2.7;
       this.elapsed = 0;
       this.director = new WaveDirector(this);
     } else this.prepare();
@@ -411,8 +414,13 @@ export class SurvivalRun {
     if (this.over) return;
     this.phase = outcome;
     this.sounds.push(outcome === 'VICTORY' ? 'win' : 'loss');
-    this.session.field.cancel();
-    this.session.burst.clear();
+    const s = this.session;
+    this.chief?.metals.release();
+    s.titan.clear();
+    s.shield.stop();
+    s.field.cancel();
+    s.field.release(s.time);
+    s.burst.clear();
     this.director.warnings = [];
   }
   fail(reason: string) {

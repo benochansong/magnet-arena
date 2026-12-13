@@ -197,7 +197,10 @@ ${ids.map((id) => `<section id="${id}" class="opts"></section>`).join('')}
   };
   pane.addEventListener('change', (e) => {
     const i = e.target as HTMLInputElement;
-    if (i.dataset.pref) prefs[i.dataset.pref] = i.checked;
+    if (i.dataset.pref) {
+      prefs[i.dataset.pref] = i.checked;
+      localize();
+    }
     if (i.dataset.size) prefs[i.dataset.size] = Number(i.value);
     storePrefs();
     applyUI(scene);

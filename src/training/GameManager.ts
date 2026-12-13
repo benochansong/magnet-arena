@@ -126,11 +126,14 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     burst.bind(session.burst);
     if (session.combat) battle!.bind(session.combat);
     scene.camera.shake = 0;
+    // Reset the clock after rebuilding to avoid advancing during a slow load.
+    last = performance.now();
   }
   bind();
   function pause() {
     if (session.combat?.result || run?.over || run?.selecting || growth.info)
       return;
+    last = performance.now();
     paused = !paused;
     run?.pause(paused);
     input.clear();
@@ -281,6 +284,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     if (document.hidden && !paused) pause();
   });
   window.addEventListener('resize', () => scene.resize());
+  let wheelOpen = false;
   function frame(now: number) {
     const elapsed = Math.max(0.0001, (now - last) / 1000),
       dt =
@@ -289,8 +293,8 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
           : burst.delta(Math.min(0.1, elapsed));
     last = now;
     fps += 0.08 * (1 / elapsed - fps);
-    if (!paused && elapsed < 0.24) scene.tuneResolution(elapsed);
-    if (input.wheel) {
+    if (dt > 0 && elapsed < 0.24) scene.tuneResolution(elapsed);
+    if (input.wheel && !wheelOpen) {
       session.field.cancel();
       session.burst.cancel();
       session.titan.pause();
@@ -298,6 +302,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
       input.left = input.right = false;
       acc = 0;
     }
+    wheelOpen = input.wheel;
     input.draw();
     const p = session.player,
       field = session.field;
@@ -494,7 +499,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     if (hud && run) hud.draw(run, audio);
     growth.draw();
     flux.draw(session, dt);
-    if (!run && !paused) audio.music(combat ? 'NORMAL_COMBAT' : 'PREPARATION');
+    if (!run && dt > 0) audio.music(combat ? 'NORMAL_COMBAT' : 'PREPARATION');
     scene.actors.draw(session, dt, scene.pipeline.tier, scene.pipeline.reduced);
     scene.pipeline.draw(session, dt);
     if (!loading.hidden && !el('low')) loading.hidden = true;

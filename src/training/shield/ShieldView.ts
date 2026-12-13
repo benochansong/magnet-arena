@@ -104,7 +104,8 @@ export class ShieldView {
     set('guard-name', h.spec.name);
     set(
       'guard-state',
-      labels[h.state] + (h.cooldown ? ' ' + h.cooldown.toFixed(1) + 's' : '')
+      (h.formed && t < h.perfectUntil ? '✦ PERFECT' : labels[h.state]) +
+        (h.cooldown ? ' ' + h.cooldown.toFixed(1) + 's' : '')
     );
     set('refill-mode', h.auto ? '자동 보충' : '수동 보충');
     el('guard-detail').hidden = !h.engaged;

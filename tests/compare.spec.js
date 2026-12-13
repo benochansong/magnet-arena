@@ -131,5 +131,32 @@ test('visual reference shots and counters', async ({ page }) => {
     await page.waitForTimeout(200);
     await shot('titan' + n);
   }
+  await page.goto('/?mode=campaign&qa&test=74');
+  await page.selectOption('#boss-pick', '4');
+  await page.selectOption('#phase-pick', '4');
+  await page.click('#deploy');
+  await page.waitForFunction(
+    () => window.trainingQA?.session.run.chief?.phase === 4
+  );
+  await page.evaluate(async () => {
+    const s = trainingQA.session,
+      b = s.run.chief;
+    s.player.invulnerableFor = 30;
+    b.e.pos.set(0, 1.38, -4);
+    b.e.body.aabbNeedsUpdate = true;
+    const { patterns } = await import('/src/training/boss/Patterns.ts');
+    b.startCast(patterns[4][3].find((p) => p.shape === 'ultimate'));
+  });
+  await page.waitForTimeout(420);
+  await expect(page.locator('#boss-readout')).toBeVisible();
+  expect(
+    await page.evaluate(() => trainingQA.session.run.chief.cast.name)
+  ).toBe('FINAL OVERDRIVE');
+  await shot('overlord-titan');
+  await page.waitForFunction(
+    () => trainingQA.session.run.chief.state !== 'TELEGRAPH'
+  );
+  await page.waitForTimeout(140);
+  await shot('final-overdrive');
   expect(errors).toEqual([]);
 });

@@ -1,6 +1,6 @@
 {
   "name": "magnet-arena",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "description": "MAGNET ARENA | 자력의 지배자",
   "scripts": {
     "dev": "vite --host 127.0.0.1",

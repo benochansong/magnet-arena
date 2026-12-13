@@ -187,3 +187,11 @@ boss/Patterns, Boss, MetalControl, BossView에 패턴 표, 전투 AI, 금속 경
 ## 2026-12-13 · 14단계
 
 Three.js 캐릭터 타이틀, 실제 모델 캡처 24장, 10분류 도감, 교육 12개, 업적 24개, 통계·환경설정·입력 문맥을 연결했다. 캡처 검수 중 제목 중첩과 물체 정보 위치, 오디오 중복 종료, 교육 금속 유지 시간을 수정했다. 구조물 목록을 대조해 철판 벽 교육을 고철 도시로 옮겼다. [검증 기록](PHASE_14_TEST_REPORT.md)
+
+## 2026-12-13 · 15단계 · FINAL OVERDRIVE
+
+복구 지점은 14단계 main 커밋 2b5c274다. 기존 저장소 및 저장 스키마를 유지했다. 버전을 1.0.0-rc.1로 맞추고 물리 복구, 전투 종료 시 양측 자원 반환, 입력 복귀, 준비 시간, 경고음과 완벽 방어 표시, 영문 전투 HUD, 적응형 해상도와 그림자 갱신을 수정했다.
+
+- TEST 109~125를 기존 검사와 release.test.js, release.spec.js, lessons.spec.js, performance.spec.js, soak.js로 구성했다.
+- Node 검사 147개 통과. Chrome 전체 회귀 72개 통과 및 선택형 3개 제외. 선택형 성능과 캡처는 별도 실행했다. Edge 5개 표본 통과. 가속 캠페인 승리와 무한 생존 105웨이브, 일반 입력 난이도 표본은 분리해 보고한다.
+- 타입 검사와 단일 HTML 빌드, 개발·미리보기 및 파일 직접 실행을 확인했다. npm audit 당시 보고 0건. [최종 QA](FINAL_QA_REPORT.md), [밸런스](BALANCE_REPORT.md), [성능](PERFORMANCE_REPORT.md), [릴리스 노트](RELEASE_NOTES.md)에 세부 결과와 출하 보류 사유를 기록했다.

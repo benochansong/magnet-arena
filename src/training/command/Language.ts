@@ -92,11 +92,81 @@ export function remap(k: string, v: string) {
   return true;
 }
 export function keyLabel(text: string) {
-  return text.replace(/\b(Shift|Space|[WASDFCGVEQBRTI])\b/g, (a) =>
-    keyName(a === 'Shift' ? 'ShiftLeft' : a === 'Space' ? 'Space' : 'Key' + a)
-  );
+  if (prefs.swap === true)
+    text = text.replace(
+      /좌클릭|우클릭|LMB|RMB/g,
+      (k) =>
+        (
+          ({
+            좌클릭: '우클릭',
+            우클릭: '좌클릭',
+            LMB: 'RMB',
+            RMB: 'LMB',
+          }) as Record<string, string>
+        )[k]
+    );
+  return text
+    .replace(/\b(Shift|Space|WASD|[WASDFCGVEQBRTI])\b/g, (a) =>
+      a === 'WASD'
+        ? [...a].map((s) => keyName('Key' + s)).join('')
+        : keyName(
+            a === 'Shift' ? 'ShiftLeft' : a === 'Space' ? 'Space' : 'Key' + a
+          )
+    )
+    .replace(
+      '1–5',
+      controls.slice(9, 14).some((k) => key(k) !== k)
+        ? controls.slice(9, 14).map(keyName).join('/')
+        : '1–5'
+    );
 }
 export const words: Record<string, string> = {
+  흡수기: 'Absorber',
+  '제어 링': 'Control ring',
+  '충전 코일': 'Charge coil',
+  '자기장 장치': 'Field generator',
+  '발사 모드': 'Fire mode',
+  '방어막 보충': 'Replenish shield',
+  전멸시키기: 'Eliminate all enemies',
+  생존: 'Survive',
+  '아군 코어 방어': 'Defend allied core',
+  전멸: 'Eliminate all',
+  보너스: 'Bonus',
+  '초 이내': 's remaining',
+  '시간 초과': 'Time expired',
+  '표적 우선 제거 후 전멸': 'Eliminate marked target first, then all others',
+  '표적 제거 완료': 'Target eliminated',
+  '이후 잔여 적 정리': 'then eliminate remaining enemies',
+  '잔여 적 정리': 'Eliminate remaining enemies',
+  '증원 종료': 'Reinforcements ended',
+  '자유 훈련 · 장치 버튼으로 환경 전환': 'Practice · toggle arena devices',
+  '다음 구역': 'Next zone',
+  작전: 'Mission',
+  '강화 선택': 'Select upgrade',
+  '미션 보너스': 'Mission bonus',
+  '가한 피해': 'Damage dealt',
+  '받은 피해': 'Damage taken',
+  '주력 발사': 'Top attack',
+  '주력 무기': 'Top weapon',
+  '신규 최고 기록': 'New record',
+  전설: 'Legendary',
+  수집: 'Collect',
+  재활용: 'Recycle',
+  '최단 기록': 'Best time',
+  '보스 전투 기록': 'Boss reports',
+  '처치 수': 'Kills',
+  재조립: 'Rebuild',
+  '연쇄 공격': 'Chain attack',
+  '장갑 소진 · 전투 피해': 'Armor depleted in combat',
+  '아군 에너지 코어 파괴': 'Allied energy core destroyed',
+  '아직 없음': 'None yet',
+  '완벽 방어': 'Perfect guard',
+  계열: 'Family',
+  투자: 'Invested',
+  획득: 'Obtained',
+  '반복 포함': 'Including repeats',
+  엘리트: 'Elite',
+
   그래픽: 'Graphics',
   음향: 'Audio',
   조작키: 'Bindings',
@@ -325,7 +395,7 @@ function render(n: Node) {
       b = keyName('Digit' + a);
     else if (
       p.closest(
-        '#mobility,#training-guide,#guard,#burst-hud,#titan-keys,#build-info,#salvage,#settings>div>p'
+        '#mobility,#training-guide,#guard,#burst-hud,#titan-keys,#build-info,#salvage,#settings>div>p,#bindings>p,#close-build'
       )
     )
       b = keyLabel(b);
@@ -339,13 +409,20 @@ function render(n: Node) {
 function englishIfNeeded(s: string) {
   return prefs.lang === 'en' ? english(s) : s;
 }
+let translateUpdates = false;
 export function localize() {
+  translateUpdates =
+    prefs.lang === 'en' ||
+    controls.some((k) => key(k) !== k) ||
+    prefs.swap === true;
   document.documentElement.lang = tr('ko', 'en');
   render(document.body);
 }
 export function observe() {
   localize();
   new MutationObserver((items) => {
+    // The default locale with stock keys already matches the source markup.
+    if (!translateUpdates) return;
     for (const item of items) {
       if (item.type === 'characterData') render(item.target);
       else for (const node of item.addedNodes) render(node);
@@ -538,4 +615,69 @@ Object.assign(words, {
   경고: 'Warning',
   '폭발 입자와 섬광': 'Burst particles and flashes',
   '강타 순간 정지 · 슬로 모션': 'Impact freeze and slow motion',
+});
+
+Object.assign(words, {
+  '방어막 전개 중': 'Deploying shield',
+  '형성 중': 'Forming',
+  '방어 중': 'Guarding',
+  '수동 보충': 'Manual refill',
+  '반격 준비': 'Counter ready',
+  재배치: 'Reforming',
+  안정: 'Stability',
+  '화물 크레인': 'Cargo crane',
+  '생산 설비': 'Production line',
+  '산업용 선반': 'Industrial rack',
+  '운반 프레임': 'Carrier frame',
+  냉각관: 'Coolant pipe',
+  기둥: 'Column',
+  적재대: 'Loading rack',
+  '모터 공장': 'Motor plant',
+  '고철 더미': 'Scrap heap',
+  '폐차 차체': 'Car shell',
+  '수송 컨테이너': 'Cargo container',
+  '자석 크레인': 'Magnetic crane',
+  '폐차 적층대': 'Wreck stack',
+  '장갑 화물칸': 'Armored cargo bay',
+  '화물 게이트': 'Cargo gate',
+  '차량 적재대': 'Vehicle rack',
+  '극성 장치': 'Polarity switch',
+  '연구 챔버': 'Research chamber',
+  '실험 챔버': 'Test chamber',
+  '합금 패널': 'Alloy panel',
+  차폐판: 'Shield plate',
+  '연구 장비': 'Lab equipment',
+  '에너지 공급기': 'Energy source',
+  '분석 장비': 'Analyzer',
+  '주 발전기': 'Main generator',
+  '유도 코일': 'Induction coil',
+  터빈: 'Turbine',
+  '전력 공급기': 'Power supply',
+  '송전 구조물': 'Power tower',
+  코일: 'Coil',
+  '보조 터빈': 'Auxiliary turbine',
+  변압기: 'Transformer',
+  '코어 장갑판': 'Core armor',
+  '자기장 링': 'Magnetic ring',
+  '보조 플랫폼': 'Auxiliary platform',
+  '금속 장벽': 'Metal barrier',
+  '중앙 제어기': 'Central controller',
+  '링 차폐판': 'Ring shield',
+  '연결 발판': 'Bridge',
+  '제어 모터': 'Control motor',
+  '운송 벨트': 'Conveyor',
+  '크레인 낙하': 'Crane drop',
+  '설비 붕괴': 'Machinery collapse',
+  압축기: 'Crusher',
+  '고철 눈사태': 'Scrap avalanche',
+  증폭: 'Amplification',
+  '극성 전환': 'Polarity shift',
+  저중력: 'Low gravity',
+  간섭: 'Interference',
+  방전: 'Discharge',
+  과부하: 'Overload',
+  냉각: 'Cooling',
+  '회전 발판': 'Rotating platform',
+  '이동 장벽': 'Moving wall',
+  '코어 파동': 'Core pulse',
 });

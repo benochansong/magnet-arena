@@ -174,10 +174,12 @@ export class Pipeline {
           ? 76
           : 52;
     // During debris storms keep full-rate physics and warnings, update only shadow maps at half rate.
-    r.shadowMap.autoUpdate = s.arena.metals.length < 145;
+    const crowded =
+      s.arena.metals.length >= 120 || (s.combat?.living ?? 0) >= 20;
+    r.shadowMap.autoUpdate = !crowded && this.tier > 1;
     if (!r.shadowMap.autoUpdate && s.time >= this.shadowAt) {
       r.shadowMap.needsUpdate = true;
-      this.shadowAt = s.time + 1 / 30;
+      this.shadowAt = s.time + 1 / (crowded && this.tier <= 1 ? 20 : 30);
     }
     r.info.reset();
     if (!this.hdr || !this.tier) {

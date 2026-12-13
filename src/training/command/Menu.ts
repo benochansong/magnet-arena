@@ -5,7 +5,7 @@ import { bosses } from '../boss/Patterns.ts';
 import { plans } from '../titan/AssemblyConfig.ts';
 import { units } from '../combat/EnemyConfig.ts';
 import { groups } from '../AudioManager.ts';
-import { tr, link, img, lab, prefs, storePrefs } from './Language.ts';
+import { english, tr, link, img, lab, prefs, storePrefs } from './Language.ts';
 import { Profile, read, visualKey } from './Profile.ts';
 import { showcase } from './Showcase.ts';
 import { catalogPage } from './Catalog.ts';
@@ -44,7 +44,7 @@ export function worldMap(interactive: boolean) {
       .map((name, i) => {
         const tag = interactive ? 'button' : 'article',
           best = p.get('stage' + i);
-        return `<${tag} data-world="${i}"><img src="${img('world' + i)}" alt=""><small>0${i + 1}　 /　 W${5 * i + 1}–${5 * i + 5}</small><strong>${name}</strong>${tr(worlds[i], '')}<p>${hints[i]}</p><small>S/M/L　${quotas[i].join(' / ')}</small><b>${bosses[i]}</b>${best ? '✓ ' + best.toLocaleString() : '—'}</${tag}>`;
+        return `<${tag} data-world="${i}"><img src="${img('world' + i)}" alt=""><small>0${i + 1}　 /　 W${5 * i + 1}–${5 * i + 5}</small><strong>${name}</strong>${tr(worlds[i], '')}<p>${tr(hints[i], english(hints[i]))}</p><small>S/M/L　${quotas[i].join(' / ')}</small><b>${bosses[i]}</b>${best ? '✓ ' + best.toLocaleString() : '—'}</${tag}>`;
       })
       .join('') +
     '</section>'

@@ -276,3 +276,21 @@ test('rival golem intercepts an active player golem with bounded impact, marked 
   assert.equal(b.metals.duels, 1);
   assert.ok(b.metals.held.every((m) => !t.parts.includes(m)));
 });
+
+test('110 117 defeat while the Overlord owns a weapon returns every part exactly once', () => {
+  const b = spawn(4, 3),
+    r = b.s.run,
+    m = b.metals;
+  assert.ok(m.forge('OVERLORD HAMMER'));
+  const held = [...m.held];
+  assert.ok(held.length);
+  r.finish('GAME_OVER');
+  r.finish('GAME_OVER');
+  assert.equal(m.held.length, 0);
+  assert.ok(
+    held.every(
+      (x) => !x.bossOwner && x.slot === -1 && x.body.collisionFilterMask !== 0
+    )
+  );
+  assert.ok(b.s.environment.audit());
+});

@@ -72,9 +72,9 @@ export class SceneManager {
     const fps = this.sampleFrames / this.sampleTime,
       ratio = this.renderer.getPixelRatio();
     const next =
-      fps < 40
+      fps < 52
         ? Math.max(Math.min(this.pipeline.cap, 0.65), ratio - 0.15)
-        : fps > 58
+        : fps > 66
           ? Math.min(this.pipeline.cap, ratio + 0.05)
           : ratio;
     if (next !== ratio) this.renderer.setPixelRatio(next);

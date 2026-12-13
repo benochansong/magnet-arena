@@ -162,10 +162,33 @@ export class ArenaManager {
       const b = m.body,
         p = b.position;
       if (
+        !Number.isFinite(
+          p.x +
+            p.y +
+            p.z +
+            b.velocity.x +
+            b.velocity.y +
+            b.velocity.z +
+            b.angularVelocity.x +
+            b.angularVelocity.y +
+            b.angularVelocity.z +
+            b.quaternion.x +
+            b.quaternion.y +
+            b.quaternion.z +
+            b.quaternion.w
+        ) ||
         p.y < -3 ||
         Math.max(Math.abs(p.x), Math.abs(p.z)) > config.halfSize + 1
       ) {
         p.copy(m.spawn);
+        b.previousPosition.copy(p);
+        b.interpolatedPosition.copy(p);
+        b.quaternion.set(0, 0, 0, 1);
+        b.previousQuaternion.copy(b.quaternion);
+        b.interpolatedQuaternion.copy(b.quaternion);
+        b.aabbNeedsUpdate = true;
+        b.force.setZero();
+        b.torque.setZero();
         b.velocity.setZero();
         b.angularVelocity.setZero();
         b.wakeUp();
