@@ -11,6 +11,9 @@ import { el, set } from '../UIManager.ts';
 import type { startTraining } from '../GameManager.ts';
 import { AudioManager } from '../AudioManager.ts';
 
+import { sounds, worldMap } from '../command/Menu.ts';
+import { tr, keyLabel } from '../command/Language.ts';
+import { Profile } from '../command/Profile.ts';
 import { names, hints } from '../world/Worlds.ts';
 export function testLinks() {
   const qa =
@@ -69,6 +72,8 @@ export function setup(
     menu = new AudioManager();
   menu.volume = records.prefs.volume / 100;
   menu.muted = records.prefs.muted;
+  const stop = sounds(menu),
+    profile = new Profile();
   let level = records.last;
   const practice =
     !!test &&
@@ -80,11 +85,13 @@ export function setup(
   document.body.dataset.progress = 'MODE_SETUP';
   document.body.innerHTML = `<main id="game" class="briefing staging"><section class="run-card">
  <a href="${test && !challenge ? '?mode=combat' : '?'}">← ${test && !challenge ? '테스트 목록' : '메인 메뉴'}</a>
- <small>MAGNET ARENA　 /　 ${challenge ? '훈련 전용 · 기록 제외' : test ? 'TEST ' + test + '　기록 제외' : 'SURVIVAL WAR'}</small>
+ <small>MAGNET ARENA　 /　 ${challenge ? '별도 기록 · 성장 제외' : test ? 'TEST ' + test + '　기록 제외' : 'SURVIVAL WAR'}</small>
  <h1>${challenge ? 'BOSS CHALLENGE' : test ? scenarios[index] : campaign ? 'CAMPAIGN' : 'ENDLESS SURVIVAL'}</h1>
  <p>${bossMenu ? '보스와 성장 빌드를 골라 한 전투에 도전하세요. 보스의 공격 예고를 피하고 코어가 드러나면 집중 공격하세요.' : campaign ? '폐공장에서 중앙 통제 시설까지 25웨이브를 돌파하세요. 5웨이브마다 보스와 지원 부대가 등장합니다.' : '생존하는 동안 전투가 계속됩니다. 31웨이브부터 난이도 상승이 제한됩니다.'}</p>
  ${campaign ? '' : '<label>경기장 <select id="world-select">' + names.map((name, i) => '<option value="' + (i + 1) + '">' + name + '</option>').join('') + '<option value="0">RANDOM ARENA</option></select></label><p id="world-hint"></p>'}
  ${practice ? '<p>자유 훈련 · 적 없음 · I 강화 · 환경 스위치 사용 가능</p>' : ''}
+ ${!test || challenge ? worldMap(challenge || !campaign) : ''}
+ ${!test && campaign ? '<p>' + tr('5개 지역 · 25웨이브 · 보스 5기 · 매 웨이브 강화 · 예상 30–50분 · 처음이라면 EASY 추천', '5 arenas · 25 waves · 5 bosses · upgrades after waves · est. 30–50 min · EASY recommended') + '</p>' : ''}
  <div id="levels">${Object.keys(levels)
    .map(
      (k) =>
@@ -122,9 +129,19 @@ ${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><
          '</p>'
        : ''
  }
- <p>WASD 이동　·　좌클릭 유지로 금속 수집　·　우클릭 발사　·　1–5 공격 전환<br>Space 회피　·　E 방어막　·　Q 폭발　·　T 설계도　·　R 조립 및 분해</p>
+ <p id="setup-keys">WASD 이동　·　좌클릭 유지로 금속 수집　·　우클릭 발사　·　1–5 공격 전환<br>Space 회피　·　E 방어막　·　Q 폭발　·　T 설계도　·　R 조립 및 분해</p>
  <button class="primary" id="deploy">전투 시작 <span>↗</span></button></section></main>`;
+  el('setup-keys').innerHTML = keyLabel(el('setup-keys').innerHTML);
   function refresh() {
+    const i = challenge
+      ? +el<HTMLSelectElement>('boss-pick').value
+      : campaign
+        ? 0
+        : +el<HTMLSelectElement>('world-select').value - 1;
+    for (const b of document.querySelectorAll<HTMLElement>('[data-world]'))
+      b.classList.toggle('current', Number(b.dataset.world) === i);
+    const id = 'duel' + i + level;
+
     for (const b of document.querySelectorAll<HTMLButtonElement>(
       '[data-level]'
     ))
@@ -137,19 +154,79 @@ ${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><
     set(
       'adjust',
       bossMenu
-        ? '방향과 범위가 표시되면 대시나 도약으로 회피하세요.'
-        : `적 체력 ×${l.hp}　공격 ×${l.damage}　이동 ×${l.speed}　정비 ${l.prep}초　점수 ×${l.score}`
+        ? bosses[i] +
+            ' · ' +
+            tr('경고 방향을 피해 도약하세요', 'Vault past the warning line') +
+            ' · ' +
+            profile.get(id) +
+            ' WIN · ' +
+            clock(profile.get(id + 'time')) +
+            ' · ' +
+            profile.get(id + 'points') +
+            ' PT'
+        : `MOVE ×${l.speed}`
     );
     set(
       'local-best',
       test
-        ? '훈련 전용 · 정식 최고 기록에 반영되지 않습니다.'
+        ? challenge
+          ? '도전 기록만 저장 · 캠페인과 업적 제외'
+          : '훈련 전용 · 정식 최고 기록에 반영되지 않습니다.'
         : `이 브라우저　 /　 ${best.plays}회 · 최고 ${best.score.toLocaleString()}점 · ${campaign ? (best.cleared ? '최단 ' + clock(best.fastest) : '미완주') : 'WAVE ' + best.wave} · 콤보 ${best.combo} · 연쇄 ${best.chain}`
     );
+    el('adjust').append(
+      '　HP ×' +
+        l.hp +
+        ' · ATK ×' +
+        l.damage +
+        ' · ' +
+        tr('공격 간격', 'Interval') +
+        ' ×' +
+        l.interval +
+        ' · Elite ×' +
+        l.elite +
+        ' · ' +
+        tr('정비', 'Prep') +
+        ' ' +
+        l.prep +
+        's · PT ×' +
+        l.score
+    );
+    for (const b of document.querySelectorAll<HTMLButtonElement>(
+      '[data-level]'
+    )) {
+      const k = b.dataset.level as Level;
+      const points = challenge
+        ? profile.get('duel' + i + k + 'points')
+        : records.best(mode, k, arena).score;
+      b.title = [
+        tr('입문', 'Introductory'),
+        tr('균형', 'Balanced'),
+        tr('강력한 엘리트', 'Stronger elites'),
+        tr('고난도 전술', 'Expert tactics'),
+      ][Object.keys(levels).indexOf(k)];
+      b.textContent = k.toUpperCase() + ' · ' + points;
+    }
   }
+  document.querySelectorAll<HTMLButtonElement>('button[data-world]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const s = el<HTMLSelectElement>(
+          challenge ? 'boss-pick' : 'world-select'
+        );
+        s.selectedIndex = +b.dataset.world!;
+        s.dispatchEvent(new Event('change'));
+      })
+  );
   if (bossMenu) {
     const select = el<HTMLSelectElement>('boss-pick');
-    select.selectedIndex = challenge ? 0 : Math.floor(starts[index] / 5) - 1;
+    select.selectedIndex = challenge
+      ? Number(
+          new URLSearchParams(location.search)
+            .get('pick')
+            ?.match(/^[0-4]$/)?.[0] ?? 0
+        )
+      : Math.floor(starts[index] / 5) - 1;
     const phase = el<HTMLSelectElement>('phase-pick');
     const update = () => {
       if (phase) {
@@ -168,7 +245,10 @@ ${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><
       phase.value = String(
         test === 74 ? 4 : test === 72 ? 3 : test === 71 ? 2 : 1
       );
-    select.onchange = update;
+    select.onchange = () => {
+      update();
+      refresh();
+    };
     update();
   }
   if (!campaign) el('world-select').onchange = refresh;
@@ -183,7 +263,7 @@ ${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><
         .catch(() => {});
     };
   el('deploy').onclick = () => {
-    void menu.ctx?.close();
+    stop();
     if (!test) {
       records.last = level;
       records.write();
@@ -200,6 +280,8 @@ ${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><
         test: challenge ? 65 + idx : test,
         challenge: true,
         cinematic: challenge,
+        officialBoss:
+          challenge && !new URLSearchParams(location.search).has('demo'),
         start: 5 * (idx + 1),
         build,
         bossPhase,

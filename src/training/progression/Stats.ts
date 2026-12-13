@@ -2,6 +2,13 @@ import { levels, type Settings } from './Campaign.ts';
 export class Stats {
   weaponDamage = Array<number>(8).fill(0);
   golemKills = 0;
+  different = 0;
+  heavy = 0;
+  units = Array<number>(6).fill(0);
+  weaponKills = Array<number>(8).fill(0);
+  assembled = Array<number>(8).fill(0);
+  stageScores = Array<number>(5).fill(0);
+  bossWins = Array<number>(5).fill(0);
   shieldDamage = 0;
   counterDamage = 0;
   blocks = 0;

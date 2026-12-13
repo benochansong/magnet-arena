@@ -361,7 +361,7 @@ export class DamageSystem {
       if (credit)
         s.evolution.gain(s, 'enemy-' + e.body.id, e.traits.length ? 5 : 2);
       e.ai?.die();
-      s.run?.defeated(e, credit);
+      s.run?.defeated(e, credit, mass);
       e.enter('DEAD');
       e.body.collisionFilterMask = 0;
       e.body.velocity.setZero();
@@ -398,6 +398,8 @@ export class DamageSystem {
       dz: dir.z,
       radius: e.spec.radius,
       boss: !!e.ai,
+      lethal: !e.alive,
+      sourceMode: credit?.mode,
       weapon: (credit?.mode ?? 0) >= 20,
       label,
       x: pos.x,

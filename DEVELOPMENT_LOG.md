@@ -183,3 +183,7 @@ boss/Patterns, Boss, MetalControl, BossView에 패턴 표, 전투 AI, 금속 경
 ## 2026-12-13 · Phase 13 VISUAL OVERDRIVE
 
 12단계 화면과 성능을 먼저 기록했다. visual 아래 Foundry, Actors, Pipeline, Flux, Impact, Options, Trials와 기존 전투 화면을 연결했다. 오디오 그룹 전환과 동적 음악, 도입 중 전투 동결과 건너뛰기를 적용했다. 이전 테스트 목록 개수 기대값은 15개 늘렸다. [실측 및 한계](PHASE_13_TEST_REPORT.md)를 기록한다.
+
+## 2026-12-13 · 14단계
+
+Three.js 캐릭터 타이틀, 실제 모델 캡처 24장, 10분류 도감, 교육 12개, 업적 24개, 통계·환경설정·입력 문맥을 연결했다. 캡처 검수 중 제목 중첩과 물체 정보 위치, 오디오 중복 종료, 교육 금속 유지 시간을 수정했다. 구조물 목록을 대조해 철판 벽 교육을 고철 도시로 옮겼다. [검증 기록](PHASE_14_TEST_REPORT.md)

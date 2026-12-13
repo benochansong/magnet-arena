@@ -1,3 +1,8 @@
+import { settings as interfaceOptions } from './command/Settings.ts';
+import { Tutorial } from './command/Tutorial.ts';
+import { tr, lab } from './command/Language.ts';
+import { save, read, visualKey } from './command/Profile.ts';
+import { names, hints } from './world/Worlds.ts';
 import { options as visualOptions } from './visual/Options.ts';
 import { trials } from './visual/Trials.ts';
 import { Flux } from './visual/Flux.ts';
@@ -27,12 +32,41 @@ import { Evolution } from './evolution/Evolution.ts';
 export function startTraining(options?: BattleOptions, settings?: Settings) {
   const ui = new UIManager(),
     canvas = el<HTMLCanvasElement>('arena');
+  const loading = document.createElement('div');
+  loading.id = 'loading';
+  el('game').append(loading);
+  function failure() {
+    loading.hidden = false;
+    if (!loading.isConnected) el('game').append(loading);
+    loading.innerHTML =
+      '<h2>MAGNET ARENA</h2><p>' +
+      tr(
+        '경기장을 열 수 없습니다. WebGL 2 지원 및 그래픽 가속을 확인하세요.',
+        'Arena unavailable. Check WebGL 2 and graphics acceleration.'
+      ) +
+      '</p><button id="retry-load">Retry</button><button id="low">LOW</button><a href="?">메인 메뉴</a>';
+    el('retry-load').onclick = () => location.reload();
+    el('low').onclick = () => {
+      save(visualKey, {
+        ...read(visualKey),
+        quality: '0',
+        resolution: '78',
+        bloom: '0',
+        shadows: '0',
+        particles: '35',
+      });
+      location.reload();
+    };
+  }
+  canvas.addEventListener('webglcontextlost', failure);
+  window.addEventListener('error', () => {
+    if (!loading.hidden) failure();
+  });
   let scene: SceneManager;
   try {
     scene = new SceneManager(canvas);
   } catch {
-    el('game').innerHTML =
-      '<p>시험장을 열려면 WebGL 2를 지원하는 브라우저와 그래픽 가속이 필요합니다.</p><a href="?">메인 메뉴</a>';
+    failure();
     return;
   }
   const flux = new Flux(scene.pipeline);
@@ -61,7 +95,22 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
   const destruction = session.environment
     ? new DestructionView(scene.scene)
     : undefined;
+  const tutor = new Tutorial(audio);
   function bind() {
+    const zone = session.arena.zone?.i ?? 0;
+    loading.hidden = false;
+    loading.innerHTML =
+      '<h2>MAGNET ARENA</h2><b>LOADING　 /　 ' +
+      names[zone] +
+      '</b><p>' +
+      hints[zone] +
+      '</p><small>' +
+      tr(
+        '좌클릭으로 금속을 모아 우클릭으로 발사하세요.',
+        'Hold LMB to pull, RMB to launch.'
+      ) +
+      '</small>';
+    tutor.bind(session);
     if (run && hud && !run.settings.test)
       run.growth.unlocks = new Set(hud.records.meta.unlocked);
     if (session.environment) destruction!.bind(session.environment);
@@ -98,7 +147,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
   const growth = new EvolutionView(
     () => session,
     audio,
-    () => !paused,
+    () => !paused && !input.wheel && !run?.chief?.intro,
     () => {
       input.clear();
       acc = 0;
@@ -113,7 +162,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
   );
   const input = new InputManager(
     canvas,
-    () => !paused && !growth.info && !run?.selecting,
+    () => !paused && !growth.info && !run?.selecting && !run?.chief?.intro,
     pause
   );
   el('pause').onclick = pause;
@@ -127,7 +176,19 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     shake = el<HTMLInputElement>('shake').checked;
     if (!shake) scene.camera.shake = 0;
   };
+  const leave = () =>
+    !run ||
+    run.over ||
+    !!run.settings.test ||
+    lab ||
+    !!hud?.qa ||
+    confirm(tr('현재 전투 진행을 포기할까요?', 'Abandon this run?'));
+  for (const a of el('settings').querySelectorAll('a'))
+    a.addEventListener('click', (e) => {
+      if (!leave()) e.preventDefault();
+    });
   el('restart').onclick = () => {
+    if (!leave()) return;
     session.titan.clear();
     session.environment?.dispose();
     audio.lastPlayed.clear();
@@ -186,11 +247,17 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     });
   }
   visualOptions(audio, scene.pipeline, flux, burst, battle);
+  interfaceOptions(audio, scene);
   trials(
     () => session,
     audio,
     () => !paused && !growth.info && !run?.selecting
   );
+  el('settings')
+    .querySelector('.manage a')
+    ?.addEventListener('click', (e) => {
+      if (!leave()) e.preventDefault();
+    });
   const cinema = document.createElement('div');
   cinema.id = 'cinema';
   cinema.hidden = true;
@@ -217,12 +284,21 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
   function frame(now: number) {
     const elapsed = Math.max(0.0001, (now - last) / 1000),
       dt =
-        paused || growth.info || run?.selecting
+        paused || input.wheel || growth.info || run?.selecting
           ? 0
           : burst.delta(Math.min(0.1, elapsed));
     last = now;
     fps += 0.08 * (1 / elapsed - fps);
     if (!paused && elapsed < 0.24) scene.tuneResolution(elapsed);
+    if (input.wheel) {
+      session.field.cancel();
+      session.burst.cancel();
+      session.titan.pause();
+      input.queue = {};
+      input.left = input.right = false;
+      acc = 0;
+    }
+    input.draw();
     const p = session.player,
       field = session.field;
     const hero = p.body.position,
@@ -388,6 +464,8 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
           0.035 + 0.0015 * (e.mass ?? 1) * (e.strength ?? 1)
         );
     }
+    if (!paused && (!growth.info || tutor.n === 11) && !input.wheel)
+      tutor.draw(session, scene.camera.camera, aim, !!input.pointer);
     session.collisions.events.length = 0;
     audio.update(
       !paused && (field.pulling || field.chargingHeavy),
@@ -419,6 +497,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     if (!run && !paused) audio.music(combat ? 'NORMAL_COMBAT' : 'PREPARATION');
     scene.actors.draw(session, dt, scene.pipeline.tier, scene.pipeline.reduced);
     scene.pipeline.draw(session, dt);
+    if (!loading.hidden && !el('low')) loading.hidden = true;
     requestAnimationFrame(frame);
   }
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa'))
@@ -436,6 +515,8 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
         battle,
         destruction,
         guard,
+        input,
+        tutor,
         burst,
       },
     });

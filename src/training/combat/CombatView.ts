@@ -420,7 +420,9 @@ export class CombatView {
               : e.traits.length
                 ? '◆ '
                 : '') +
-          e.spec.name +
+          (document.documentElement.classList.contains('ui-names')
+            ? e.spec.name
+            : '') +
           ' ' +
           e.hp +
           (e.shield ? ' ◈ ' + e.shield : e.armor ? ' ▦ ' + e.armor : '') +

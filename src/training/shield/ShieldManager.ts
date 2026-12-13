@@ -29,6 +29,7 @@ export class ShieldManager {
   changeUntil = 0;
   nextFill = 0;
   closing: GuardState = 'RELEASING';
+  projectiles = 0;
   blocks = 0;
   perfects = 0;
   perfectCharge = false;
@@ -272,9 +273,9 @@ export class ShieldManager {
   }
   input(input: Command, dt: number) {
     const { field: f, time, player: p, collisions: fx } = this.session;
-    if (input.shieldMode) {
+    if (input.shieldMode || input.pickGuard !== undefined) {
       this.previousRadius = this.spec.radius;
-      this.mode = (this.mode + 1) % modes.length;
+      this.mode = input.pickGuard ?? (this.mode + 1) % modes.length;
       this.formation.ordered = [];
       this.formation.turnPending = this.focusSettling = false;
       if (this.engaged) this.changeUntil = time + this.rules.change;

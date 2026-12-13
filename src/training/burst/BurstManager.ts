@@ -214,7 +214,8 @@ export class BurstManager {
       { field: f, player: p } = s;
     this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.cooldown < 1e-7) this.cooldown = 0;
-    if (input.burstMode && !this.charging) this.mode = (this.mode + 1) % 4;
+    if ((input.burstMode || input.pickBurst !== undefined) && !this.charging)
+      this.mode = input.pickBurst ?? (this.mode + 1) % 4;
     const origin = p.body.position;
     if (this.mode === 2) {
       const dx = input.aim.x - origin.x,

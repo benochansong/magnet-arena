@@ -15,7 +15,7 @@ async function aimAt(page,x,z,y){
 }
 test('real browser: start, keyboard move, mouse collect and shoot, pause and restart',async ({page})=>{
  const errors=watchErrors(page);
- await page.goto('/?qa&seed=4');await expect(page.getByRole('heading',{name:'MAGNET ARENA'})).toBeVisible();
+ await page.goto('/?mode=classic&qa&seed=4');await expect(page.getByRole('heading',{name:'MAGNET ARENA'})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>!!window.__arenaQA)).toBe(true);
  await start(page);await expect(page.locator('body')).toHaveAttribute('data-state','combat');
  const z=(await qa(page)).player.z;
@@ -40,7 +40,7 @@ test('real browser: start, keyboard move, mouse collect and shoot, pause and res
 });
 test('browser fixtures: upgrades, final boss HUD, defeat, victory and saved record',async ({page})=>{
  const errors=watchErrors(page);
- await page.goto('/?qa&seed=4');await start(page);
+ await page.goto('/?mode=classic&qa&seed=4');await start(page);
  // Inject only expensive edge conditions; run outcomes and menus still use the game.
  await page.evaluate(()=>{const s=__arenaQA.sim;for(const e of s.enemies)s.hurt(e,9999,0,0);});
  await expect(page.getByRole('heading',{name:'강화 선택'})).toBeVisible();
@@ -62,7 +62,7 @@ test('browser fixtures: upgrades, final boss HUD, defeat, victory and saved reco
 });
 test('built HTML opens offline without the dev-only test hook or network dependencies',async ({page,context})=>{
  const errors=watchErrors(page);await context.setOffline(true);
- await page.goto(pathToFileURL(resolve('dist/index.html')).href+'?qa');
+ await page.goto(pathToFileURL(resolve('dist/index.html')).href+'?mode=classic&qa');
  await expect(page.getByRole('heading',{name:'MAGNET ARENA'})).toBeVisible();
  await start(page);await expect(page.locator('body')).toHaveAttribute('data-state','combat');
  await expect(page.locator('#remaining')).toHaveText('3');
@@ -73,7 +73,7 @@ test('built HTML opens offline without the dev-only test hook or network depende
 
 test('audio and reduced-effects settings persist and restore gameplay focus',async ({page})=>{
  const errors=watchErrors(page);
- await page.goto('/?qa&seed=4');await start(page);
+ await page.goto('/?mode=classic&qa&seed=4');await start(page);
  await page.getByRole('button',{name:'소리 켜짐'}).click();
  await expect(page.getByRole('button',{name:'소리 꺼짐'})).toHaveAttribute('aria-pressed','true');
  await page.getByRole('button',{name:'효과 보통'}).click();

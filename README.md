@@ -187,3 +187,7 @@ npm run test:e2e
 | 33 TITAN ASCENSION | 장갑 | 28 | 우클릭 주먹, Space 돌진, C 도약 후 착지 |
 
 [설계 수치](GAME_DESIGN.md)와 [8단계 검증 기록](PHASE_08_TEST_REPORT.md)에 세부 규칙과 측정 한계를 정리했습니다.
+
+## 14단계 · COMMAND CENTER
+
+첫 화면에서 튜토리얼을 선택하거나 바로 전투에 들어갈 수 있습니다. [메뉴와 저장 구조](MENU_SYSTEM.md) 및 [브라우저 검증](PHASE_14_TEST_REPORT.md)을 참조하세요. 훈련장에서는 경기장과 상대, 초기 설계도를 고르고 I로 강화도 실험할 수 있습니다. Esc에서 일시정지와 설정, G·V·B·T를 길게 눌러 원형 선택을 사용하세요. 한국어와 영어 선택은 우측 상단 및 접근성 메뉴에 있습니다. 6웨이브 버전은 CLASSIC에서 엽니다.

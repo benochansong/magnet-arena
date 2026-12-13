@@ -56,6 +56,7 @@ export class ShieldCollision {
     if (!m) return false;
     const h = this.guard,
       perfect = h.session.time < h.perfectUntil;
+    h.projectiles++;
     h.reward(8, perfect, m);
     h.wear(m, (power * (perfect ? 0.45 : 1)) / h.spec.armor);
     return true;

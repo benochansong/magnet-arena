@@ -51,6 +51,10 @@ export interface Cue {
   radius?: number;
   boss?: boolean;
   weapon?: boolean;
+  sourceMode?: number;
+  lethal?: boolean;
+  salvo?: number;
+  guardShot?: boolean;
   amount?: number;
   label?: string;
   mass?: number;

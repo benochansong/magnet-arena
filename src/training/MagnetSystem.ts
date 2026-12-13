@@ -383,6 +383,9 @@ export class MagnetSystem {
     const { x, y, z } = p.body.position;
     fx.events.push({
       type: 'shot',
+      salvo: shots.length,
+      guardShot: !!this.shield?.engaged,
+      sourceMode: this.attack,
       x,
       y,
       z,
@@ -421,8 +424,8 @@ export class MagnetSystem {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.delay = Math.max(0, this.delay - dt);
     this.pulling = false;
-    if (input.cycle) {
-      this.pullMode = (this.pullMode + 1) % 3;
+    if (input.cycle || input.pickPull !== undefined) {
+      this.pullMode = input.pickPull ?? (this.pullMode + 1) % 3;
       this.chargeTime = 0;
       this.nextScan = 0;
     }

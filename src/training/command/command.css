@@ -1,0 +1,922 @@
+@keyframes reveal {
+  from {
+    opacity: 0.12;
+    transform: translateY(7px);
+  }
+}
+:root {
+  --hud: 1;
+  --text: 1;
+  --ice: #72f9ee;
+  --edge: 1px solid #87e3ed40;
+}
+body.command {
+  background: #050e16;
+  color: #effbff;
+  overflow: auto;
+  height: 100dvh;
+  display: block;
+  text-align: left;
+  font: 500 calc(16px * var(--text))/1.5 var(--sans);
+}
+.command * {
+  box-sizing: border-box;
+}
+.command :is(a, button),
+.training #settings :is(button, a),
+dialog button,
+.worlds button,
+.command-trials a,
+#lesson :is(button, a),
+.manage button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  padding: 0;
+  border: 0;
+  text-decoration: none;
+  transition:
+    background 0.17s,
+    color 0.17s,
+    box-shadow 0.17s;
+}
+:is(button, a, summary, input, select):focus-visible {
+  outline: 3px solid #ffc863 !important;
+  outline-offset: 3px;
+}
+.deck {
+  position: relative;
+  overflow: hidden;
+  min-height: 100dvh;
+  width: 100%;
+  padding: 0 6vw 5vh;
+  background:
+    linear-gradient(90deg, #06101bf7 0%, #081320dc 25%, transparent 65%),
+    radial-gradient(ellipse at 71% 43%, #124152, #081725 46%, #030911 90%);
+}
+.deck:before,
+.staging:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(#67dbfa08 1px, transparent 1px),
+    linear-gradient(90deg, #67dbfa08 1px, transparent 1px);
+  background-size: 52px 52px;
+  pointer-events: none;
+}
+.deck > * {
+  position: relative;
+  z-index: 1;
+}
+.deck header,
+.deck footer,
+.deck footer nav,
+.hero nav a,
+.tabs,
+.filters,
+.manage,
+.command-trials {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.deck header,
+.deck footer {
+  justify-content: space-between;
+  padding-block: clamp(13px, 2.4vh, 32px);
+  border-bottom: var(--edge);
+  color: var(--ice);
+  letter-spacing: 0.13em;
+  font: 700 0.84em var(--mono);
+}
+.deck header #language {
+  padding: 7px 12px;
+  border: var(--edge);
+  color: white;
+  background: #081923bb;
+}
+.deck small,
+.worlds small,
+#lesson small {
+  color: #8ddce5;
+  letter-spacing: 0.075em;
+  font: 600 0.78em/1.5 var(--mono);
+}
+.deck h1 {
+  font: 900 clamp(2em, 4vw, 5.2em)/1 system-ui;
+  letter-spacing: -0.055em;
+  margin: 0.7em 0;
+}
+.title-deck {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 0;
+}
+#pilot {
+  position: absolute;
+  width: 68%;
+  height: 92%;
+  top: 4%;
+  right: -3%;
+  z-index: 0;
+  pointer-events: none;
+}
+.hero {
+  margin: auto 0;
+  padding: 3vh 0;
+  animation: reveal 0.24s;
+}
+.hero > small {
+  font: 700 clamp(14px, 1.2vw, 26px) var(--sans);
+  letter-spacing: 0.52em;
+  color: #8bfff4;
+}
+.hero h1 {
+  font: italic 1000 clamp(56px, min(7.85vw, 11.5vh), 210px)/0.84 system-ui;
+  letter-spacing: -0.07em;
+  margin: 0.17em 0 0.19em -0.055em;
+  text-shadow: 0 4px 0 #406073;
+}
+.hero em {
+  display: block;
+  color: var(--ice);
+  text-shadow:
+    0 3px 0 #147480,
+    0 4px 44px #21eaff4a;
+}
+.hero > p {
+  color: #bdd9de;
+  font: 700 clamp(11px, 1vw, 21px) var(--mono);
+  letter-spacing: 0.23em;
+  margin-bottom: 3.5vh;
+}
+.hero nav {
+  display: grid;
+  gap: clamp(4px, 0.65vh, 12px);
+  max-width: clamp(355px, 30vw, 740px);
+}
+.hero nav a,
+.tabs button,
+.worlds > *,
+.command .tile,
+.command .opts,
+.command input,
+.command select,
+.command .manage button,
+.training .manage button,
+.opts button,
+dialog,
+.command .enter,
+#lesson,
+.command #key-grid button {
+  background: linear-gradient(105deg, #102534ed, #091b28e0);
+  border: var(--edge);
+  border-left: 2px solid #407586;
+  padding: 12px 18px;
+  border-radius: 2px;
+  color: #e9faff;
+}
+.hero nav a {
+  padding: 0 1.15em;
+  min-height: clamp(40px, 6.15vh, 110px);
+  font-size: clamp(15px, 1.2vw, 30px);
+}
+.deck i {
+  font-style: normal;
+  font-size: 1.3em;
+  color: var(--ice);
+  width: 1.3em;
+  text-align: center;
+}
+.hero nav a small {
+  margin-left: auto;
+  font-size: 0.69em;
+}
+.hero nav a:first-child,
+.deck .enter {
+  background: linear-gradient(110deg, #81ffed, #38d4d7);
+  color: #02222d;
+  border: 0;
+  font-weight: 900;
+  box-shadow: 0 0 25px #38eff526;
+}
+.hero nav a:first-child :is(i, small) {
+  color: #074552;
+}
+.hero nav a:hover,
+.deck .tabs button:is(:hover, [aria-pressed='true']),
+.deck .tile:hover,
+.worlds .current,
+.worlds button:hover,
+.opts button:hover,
+.manage button:hover,
+.deck .enter:hover {
+  background: #184250;
+  color: white;
+  border-color: var(--ice);
+  box-shadow:
+    inset 3px 0 var(--ice),
+    0 0 25px #38eff519;
+}
+.hero nav a:hover :is(i, small) {
+  color: white;
+}
+.hero .intro {
+  display: block;
+  color: #ffce81;
+  margin-top: 1.5vh;
+  font-size: 0.86em;
+  width: fit-content;
+}
+.deck footer {
+  border-bottom: 0;
+  border-top: var(--edge);
+  font-family: var(--sans);
+  background: #07121be6;
+  letter-spacing: 0;
+  font-size: clamp(13px, 1vw, 22px);
+}
+.deck footer nav {
+  gap: 2.8vw;
+}
+.deck footer a {
+  display: inline-flex;
+  gap: 0.5em;
+  align-items: center;
+  color: #bdd3dc;
+}
+.deck a:hover,
+.deck footer a:hover {
+  color: #8dfff6;
+}
+.deck aside {
+  font-size: 0.85em;
+}
+.deck pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #05121b;
+  padding: 2em;
+  line-height: 1.6;
+}
+.command .tabs,
+.filters,
+.manage,
+.command-trials {
+  padding-block: 10px;
+  gap: 7px;
+}
+.deck .tabs button,
+.command-trials a,
+.opts button,
+.manage :is(button, a) {
+  font: bold 0.82em var(--mono);
+  padding: 11px 16px;
+  border: var(--edge);
+}
+.command :is(input, select) {
+  padding: 10px;
+  color: white;
+  font: inherit;
+  max-width: 100%;
+  accent-color: var(--ice);
+}
+.command option {
+  background: #0c2331;
+}
+.command .enter {
+  margin: 1rem;
+}
+.command .tiles {
+  display: grid !important;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 300px), 1fr)
+  ) !important;
+  gap: 16px;
+  margin-top: 1em;
+  animation: reveal 0.2s;
+}
+.command .tile {
+  display: block;
+  padding: 22px;
+  line-height: 1.6;
+  min-width: 0;
+  max-width: 800px;
+  overflow-wrap: anywhere;
+}
+.command .tile img,
+.worlds img {
+  display: block;
+  width: calc(100% + 44px);
+  margin: -22px -22px 18px;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+}
+.deck .tile h3 {
+  margin: 0.36em 0;
+  font-size: 1.16em;
+  color: var(--ice);
+}
+.tile p,
+.worlds p {
+  color: #bbd2d9;
+  font-size: 0.9em;
+  line-height: 1.65;
+}
+.deck .tile a,
+.awarded {
+  font-weight: 700;
+  color: #ffc668;
+}
+.deck .tier1 h3 {
+  color: #76baff;
+}
+.deck .tier2 h3 {
+  color: #cba1ff;
+}
+.deck .tier3 h3 {
+  color: #ffcd77;
+}
+.deck .tier3 {
+  border-left-color: #ffcd77;
+}
+progress {
+  display: block;
+  width: 100%;
+  accent-color: #3aebd5;
+  height: 9px;
+  margin: 7px 0;
+}
+.training .staging > .run-card {
+  width: min(1380px, 96vw);
+  max-width: none;
+  position: relative;
+  margin-block: 2vh;
+  padding: clamp(16px, 2vw, 32px) !important;
+}
+.worlds {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px auto;
+  width: 100%;
+}
+.worlds > * {
+  font: 500 13px/1.55 var(--sans) !important;
+  text-align: left;
+  padding: 13px !important;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.worlds img {
+  width: calc(100% + 26px);
+  margin: -13px -13px 10px;
+}
+.worlds strong,
+.worlds b {
+  display: block;
+  font: 800 1em/1.45 var(--mono);
+  color: #e8fcff;
+}
+.worlds b {
+  color: #ffce81;
+}
+.worlds p {
+  font-size: 1em !important;
+  margin: 5px 0 !important;
+}
+.worlds small {
+  display: block;
+  margin: 0.25em 0 !important;
+}
+.staging #levels {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.staging .run-card #deploy {
+  position: sticky;
+  bottom: 10px;
+  box-shadow: 0 0 24px #04151b;
+}
+.staging .run-card h1 {
+  font-size: clamp(28px, 3vw, 56px);
+}
+.command #settings {
+  position: static;
+  background: none;
+  display: block;
+  margin: 0 auto;
+  width: min(100%, 1040px);
+}
+.command #settings > div {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.opts:not([hidden]),
+#key-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  padding-block: 14px;
+}
+#key-grid,
+.opts p {
+  grid-column: 1/-1;
+}
+.opts label,
+.opts button,
+#settings #key-grid button {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  border: var(--edge);
+  padding: 11px 16px !important;
+  margin: 0 !important;
+  font-size: 1em;
+  text-align: left;
+  color: white;
+}
+.opts label :is(select, input[type='range']),
+.opts kbd {
+  margin-left: auto;
+}
+.opts kbd {
+  color: var(--ice);
+}
+#settings .manage button,
+.opts button {
+  background: #10303c !important;
+}
+.training #settings > div {
+  max-height: 90dvh;
+  width: min(760px, 94vw);
+  overflow-y: auto;
+  font-size: calc(15px * var(--text));
+}
+.training #settings .actions {
+  position: sticky;
+  bottom: 0;
+  background: #08171d;
+  padding: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.training #settings .actions :is(button, a) {
+  padding: 10px;
+  border: var(--edge);
+}
+.training #settings .actions .primary {
+  background: var(--ice);
+  color: #06151b;
+}
+#settings summary {
+  padding: 9px;
+  cursor: pointer;
+  border-bottom: var(--edge);
+}
+dialog {
+  padding: 28px;
+}
+dialog::backdrop {
+  background: #030a13da;
+}
+#selector,
+#loading {
+  position: absolute;
+  z-index: 12;
+  background: #051119e8;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 18px;
+  color: white;
+}
+#loading {
+  pointer-events: auto;
+}
+#loading :is(a, button),
+#lesson :is(a, button) {
+  padding: 6px 10px;
+  color: var(--ice);
+  border: var(--edge);
+}
+#selector {
+  inset: 50% auto auto 50%;
+  width: min(70vh, 510px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 2px solid #578996;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 90px #22c5ff44,
+    0 0 0 150vw #0006;
+  pointer-events: none;
+}
+#selector b,
+#marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+#selector b {
+  padding: 14px 22px;
+  background: #0e303e;
+  border: var(--edge);
+  white-space: nowrap;
+  font: 700 14px var(--mono);
+}
+#selector .chosen {
+  background: var(--ice);
+  color: #072533;
+}
+#lesson {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(42vw, 540px);
+  font: 500 14px/1.5 var(--sans);
+  z-index: 7;
+}
+#lesson strong {
+  display: block;
+  color: white;
+  font-size: 1.15em;
+}
+#lesson nav {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+#marker {
+  font: 700 44px/1 var(--mono);
+  color: #fff49a;
+  text-shadow:
+    0 0 3px #000,
+    0 0 10px #ff9800;
+  pointer-events: none;
+  z-index: 5;
+}
+.learning #run-debug,
+.learning #dispatch,
+.learning #objective,
+.learning #brief,
+.learning:has(
+    #settings:not([hidden]),
+    #loadout:not([hidden]),
+    #evolve:not([hidden])
+  )
+  #lesson {
+  display: none;
+}
+.ui-contrast
+  :is(
+    .tile,
+    .run-card,
+    #guard,
+    #titan,
+    #burst-hud,
+    #panel,
+    #mobility,
+    #lesson
+  ) {
+  background: #000 !important;
+  border: 1px solid white !important;
+  color: white !important;
+}
+.ui-danger :is(#hazard, #world-alert:not(:empty), #boss-readout) {
+  outline: 2px dashed #ffc170;
+  background: #440f09;
+  color: white;
+}
+html:not(.ui-weapon) :is(#titan-rating, #titan-keys),
+html:not(.ui-tips) #training-guide small,
+html:not(.ui-hazard) #salvage small {
+  display: none;
+}
+@media (max-width: 950px) {
+  .worlds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .deck footer nav {
+    gap: 12px;
+  }
+  .hero nav {
+    max-width: 55vw;
+  }
+  #pilot {
+    right: -12%;
+  }
+}
+@media (max-width: 620px) {
+  #pilot {
+    opacity: 0.35;
+    width: 100%;
+    right: -17%;
+  }
+  .hero nav {
+    max-width: 95%;
+  }
+  .deck header small {
+    display: none;
+  }
+  .hero h1 {
+    font-size: 16vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.quiet * {
+  transition: none !important;
+  animation: none !important;
+}
+[hidden] {
+  display: none !important;
+}
+
+.hero h1 {
+  display: block;
+}
+.staging .run-card #deploy {
+  position: static;
+}
+.staging .run-card .worlds {
+  padding: 0;
+  max-width: none;
+}
+.deck header {
+  background: linear-gradient(90deg, transparent, #041321ad);
+  padding-inline: 10px;
+}
+.deck footer {
+  padding-inline: 10px;
+}
+.training .topbar {
+  min-height: 55px;
+  padding: 10px 16px;
+}
+.survival .topbar .brand {
+  visibility: hidden;
+}
+.survival #wave-hud {
+  left: 14px;
+  top: 14px;
+  transform: none;
+  text-align: left;
+  width: min(34vw, 480px);
+  font-size: clamp(11px, 1vw, 15px);
+  pointer-events: none;
+}
+.survival :is(#leader, #boss-readout, #dispatch) {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  width: min(33vw, 620px);
+}
+.survival #leader {
+  top: 14px;
+}
+.survival #boss-readout {
+  top: 43px;
+}
+.survival #dispatch {
+  top: 16px;
+  color: #8bfff4;
+}
+.survival #leader:not([hidden]) ~ #dispatch {
+  top: 92px;
+}
+.survival #world-alert {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 8px;
+}
+#game #run-debug {
+  top: 118px;
+  bottom: auto;
+  max-width: 45vw;
+}
+#game #titan {
+  left: auto;
+  right: 16px;
+  top: auto;
+  bottom: 90px;
+  width: 238px;
+  transform: none;
+  line-height: 1.5;
+}
+#game #mobility {
+  bottom: 148px;
+  left: 16px;
+  transform: none;
+  width: 204px;
+  line-height: 1.32;
+}
+#game #salvage {
+  top: 85px;
+  right: 16px;
+  transform: none;
+}
+#game #panel {
+  display: contents;
+}
+#game #panel section {
+  position: absolute;
+  border: var(--edge);
+  background: #061820ee;
+  width: 218px;
+  left: 16px;
+  bottom: 12px;
+  padding: 9px 13px;
+  pointer-events: none;
+  font-size: 12px;
+}
+#game #panel section:first-child {
+  bottom: 80px;
+}
+#game #panel section:nth-child(2) {
+  left: auto;
+  right: 16px;
+  width: 238px;
+}
+#game #panel #training-guide {
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 46vw;
+  bottom: 14px;
+  text-align: center;
+}
+#game #panel #training-guide br {
+  display: none;
+}
+#game #training-guide b {
+  margin-right: 1em;
+}
+#game #fire-modes {
+  bottom: 61px;
+}
+#game #fps {
+  position: absolute;
+  right: 18px;
+  top: 56px;
+  left: auto;
+}
+#game #burst-hud,
+#game #guard {
+  width: 218px;
+  top: auto;
+  bottom: 105px;
+  line-height: 1.45;
+  transform: none;
+}
+#game #burst-hud {
+  left: calc(50% + 5px);
+  right: auto;
+}
+#game #guard {
+  left: auto;
+  right: calc(50% + 5px);
+}
+#game #guard:not(:has(#guard-parts i)) #guard-detail:empty {
+  display: none;
+}
+#game
+  :is(
+    #panel section,
+    #titan,
+    #mobility,
+    #salvage,
+    #fire-modes,
+    #guard,
+    #burst-hud
+  ) {
+  zoom: var(--hud);
+}
+#game #scores {
+  position: absolute;
+  right: 16px;
+  top: 54px;
+  background: #06151cbf;
+  color: #ffcf94;
+  font: 700 12px var(--mono);
+  padding: 4px 9px;
+  pointer-events: none;
+}
+#game #scores ~ #fps {
+  top: 82px;
+}
+#game .topbar {
+  gap: 18px;
+}
+#game .train-score {
+  margin-left: auto;
+}
+#game #brief {
+  top: 24%;
+}
+@media (min-width: 2200px) {
+  #game {
+    --hud-scale: 1.45;
+  }
+  #game
+    :is(
+      #panel section,
+      #titan,
+      #mobility,
+      #salvage,
+      #fire-modes,
+      #guard,
+      #burst-hud
+    ) {
+    zoom: calc(var(--hud) * var(--hud-scale));
+  }
+}
+@media (max-width: 1450px), (max-height: 850px) {
+  #game
+    :is(
+      #panel section,
+      #titan,
+      #mobility,
+      #salvage,
+      #fire-modes,
+      #guard,
+      #burst-hud
+    ) {
+    zoom: calc(var(--hud) * 0.9);
+  }
+}
+#evolve .pick,
+.awarded,
+#outcome .run-card {
+  animation: reveal 0.22s;
+}
+#game #selector,
+#game #wheel {
+  z-index: 14;
+}
+#game #loading {
+  z-index: 40;
+}
+#game #settings {
+  z-index: 30;
+}
+#game .tune,
+#game .extra {
+  border: var(--edge);
+  margin-block: 5px;
+}
+#game .extra {
+  padding-inline: 8px;
+}
+#game #settings > div {
+  padding-bottom: 10px;
+}
+
+#game #inspect {
+  bottom: calc(205px * var(--hud));
+  top: auto;
+}
+@media (min-width: 2200px) {
+  #game #inspect {
+    bottom: calc(310px * var(--hud));
+  }
+}
+#game #marker {
+  max-height: 80%;
+  font-size: 34px;
+}
+#game #settings .actions {
+  position: static;
+}
+#game #switches {
+  max-height: 25vh;
+  overflow-y: auto;
+}
+#game #settings .opts button {
+  font-size: 14px;
+}
+#game #settings > div {
+  max-width: 92vw;
+}
+#game #guard:not(:empty),
+#game #burst-hud {
+  max-width: 26vw;
+}

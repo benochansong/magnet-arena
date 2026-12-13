@@ -51,6 +51,10 @@ export type Settings = {
   mode: Mode;
   level: Level;
   cinematic?: boolean;
+  officialBoss?: boolean;
+  lesson?: number;
+  unit?: number;
+  blue?: number;
   test?: number;
   start?: number;
   mission?: number;

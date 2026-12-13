@@ -13,6 +13,9 @@ export interface Command {
   right?: boolean;
   released?: boolean;
   cycle?: boolean;
+  pickGuard?: number;
+  pickPull?: number;
+  pickBurst?: number;
   burstStart?: boolean;
   burstEnd?: boolean;
   burstMode?: boolean;

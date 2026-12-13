@@ -20,7 +20,7 @@ import type { AudioManager } from '../AudioManager.ts';
 import { Records } from '../progression/Records.ts';
 import { plans } from '../titan/AssemblyConfig.ts';
 
-function value(m: Modifiers, id: Id) {
+export function value(m: Modifiers, id: Id) {
   const v = m[id];
   if (
     [
@@ -163,6 +163,7 @@ function card(id: Choice, g: Evolution, index: number) {
   return `<button class="pick tier${c.tier}">${tag(c)}<span class="glyph">${c.icon}<kbd>${index + 1}</kbd></span><h2>${c.name}</h2><b>LV.${level} → LV.${level + 1}</b><p>${details(c)}</p>
  <strong>${value(g.mods, id)}　→　${value(next, id)}</strong><footer>${label}</footer></button>`;
 }
+import { action } from '../command/Language.ts';
 export class EvolutionView {
   practice = new Evolution();
   info = false;
@@ -196,18 +197,19 @@ export class EvolutionView {
       (e) => {
         if (e.altKey || e.ctrlKey || e.metaKey) return;
         const r = read().run;
+        if (document.querySelector('dialog[open]')) return;
         if (r?.selecting || this.info) {
           if (e.code === 'Tab' || e.code === 'Enter') return;
           e.stopImmediatePropagation();
           e.preventDefault();
           if (e.repeat) return;
-          if (this.info && (e.code === 'KeyI' || e.code === 'Escape'))
+          if (this.info && (action(e.code) === 'KeyI' || e.code === 'Escape'))
             this.toggle();
           else if (r?.selecting && /^Digit[123]$/.test(e.code))
             el('evolve')
               .querySelectorAll<HTMLButtonElement>('.pick')
               [Number(e.code.slice(-1)) - 1]?.click();
-        } else if (e.code === 'KeyI' && !e.repeat) this.toggle();
+        } else if (action(e.code) === 'KeyI' && !e.repeat) this.toggle();
       },
       true
     );
@@ -230,7 +232,11 @@ export class EvolutionView {
   describe() {
     const s = this.read(),
       g = s.run?.growth ?? this.practice;
-    const practice = !s.run || !!s.run.settings.test;
+    const practice =
+      !s.run ||
+      (!!s.run.settings.test &&
+        !s.run.settings.officialBoss &&
+        !s.run.settings.lesson);
     el('loadout').innerHTML =
       `<section class="run-card"><button class="chip" id="close-build">닫기　I / Esc</button>
  ${summary(g, s.run)}

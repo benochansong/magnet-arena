@@ -144,7 +144,7 @@ export class TitanView {
       'width:' + 100 * clamp(k) + '%'
     );
     el('titan').classList.toggle('armed', active || !t.ready);
-    el('wheel').hidden = !input.wheel || active;
+    el('wheel').hidden = !input.wheel || input.ring !== 'KeyT' || active;
     if (input.wheel)
       Array.from(el('wheel').children).forEach((node, i) =>
         node.classList.toggle('picked', i === (input.selection ?? t.index))

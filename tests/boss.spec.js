@@ -105,6 +105,7 @@ test('campaign ending before victory, fresh restart and no wave 26', async ({
   await expect(page.locator('#outcome')).toContainText('CAMPAIGN COMPLETE', {
     timeout: 12500,
   });
+  await page.screenshot({ path: info.outputPath('victory.png') });
   expect(await page.evaluate(() => trainingQA.session.run.plan.n)).toBe(25);
   await page.locator('#retry').click();
   expect(await page.evaluate(() => trainingQA.session.run.reports.length)).toBe(

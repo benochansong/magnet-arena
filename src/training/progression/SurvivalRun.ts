@@ -311,7 +311,12 @@ export class SurvivalRun {
       this.notify('DISRUPTOR · 인력 범위 −20%', 'elite');
     }
   }
+  collected = new WeakSet<MetalObject>();
   collect(m: MetalObject) {
+    if (!this.collected.has(m)) {
+      this.stats.different++;
+      this.collected.add(m);
+    }
     const t = this.stats;
     t.collections++;
     if (this.active) this.harvest.add(m.id);
@@ -323,13 +328,22 @@ export class SurvivalRun {
       t.uniqueMass += m.mass;
     }
   }
-  defeated(e: Enemy, credit?: Credit) {
+  defeated(e: Enemy, credit?: Credit, mass = 0) {
     const value = e.boss
       ? this.plan.stage.boss.points
       : points[e.kind] * (e.traits.length ? 2 : 1);
     const id = String(e.id);
     if (!this.active || !this.rewards.grant('kill-' + id, value)) return;
     this.stats.kills++;
+    if (!e.boss)
+      this.stats.units[
+        ['scout', 'striker', 'gunner', 'guard', 'titan', 'drone'].indexOf(
+          e.kind
+        )
+      ]++;
+    if (credit && mass >= 25) this.stats.heavy++;
+    if (credit && credit.mode >= 20 && credit.mode < 28)
+      this.stats.weaponKills[credit.mode - 20]++;
     const world = this.session.arena.zone!,
       pos = this.session.player.body.position;
     if (credit && (world.active('증폭', pos) || world.active('저중력', pos)))
@@ -339,6 +353,7 @@ export class SurvivalRun {
     if (credit && credit.mode >= 20) this.rewards.grant('titan-' + id, 75);
     if (e.boss) {
       this.stats.bosses++;
+      this.stats.bossWins[this.plan.stage.id - 1]++;
       this.rewards.emit('onBossDefeated', this.plan.stage.boss.id);
     } else if (e.traits.length) {
       this.stats.elites++;
@@ -430,6 +445,7 @@ export class SurvivalRun {
     this.phase = 'WAVE_CLEAR';
     this.timer = p.boss ? 1.6 : 1.1;
     t.cleared++;
+    if (p.boss) t.stageScores[p.stage.id - 1] = this.score;
     for (const b of c.shots.pool) b.life = 0;
     s.burst.chain.pending = [];
     s.burst.waves = s.burst.waves.filter((w) => w.mode !== 5);
@@ -541,7 +557,10 @@ export class SurvivalRun {
       t.moves++;
     t.bursts += s.burst.casts - burst;
     if (s.titan.online) {
-      if (!online) t.assemblies++;
+      if (!online) {
+        t.assemblies++;
+        t.assembled[s.titan.index]++;
+      }
       t.weapons[s.titan.index] += dt;
     }
     // Release pull to regenerate even with metal in orbit.

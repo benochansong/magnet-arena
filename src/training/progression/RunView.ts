@@ -30,6 +30,8 @@ function favorite(values: number[], items: readonly { name: string }[]) {
 import { WorldView } from '../world/WorldView.ts';
 import { BossView } from '../boss/BossView.ts';
 import { bosses } from '../boss/Patterns.ts';
+import { Profile } from '../command/Profile.ts';
+import { lab, link, tr } from '../command/Language.ts';
 export class RunView {
   boss: BossView;
   world: WorldView;
@@ -43,13 +45,15 @@ export class RunView {
   done = false;
   last = -1;
   state = '';
-  qa = import.meta.env.DEV && new URLSearchParams(location.search).has('qa');
+  qa =
+    lab ||
+    (import.meta.env.DEV && new URLSearchParams(location.search).has('qa'));
   constructor(scene: T.Scene, get: () => SurvivalRun) {
     document.body.classList.add('survival');
     el('game').insertAdjacentHTML(
       'beforeend',
       `
- <section id="wave-hud"><div id="wave-line"></div><div id="objective"></div><div id="leader" hidden><span></span><i></i></div><div id="dispatch"></div></section>
+ <aside id="scores"></aside><section id="wave-hud"><div id="wave-line"></div><div id="objective"></div><div id="leader" hidden><span></span><i></i></div><div id="dispatch"></div></section>
  <div id="brief"><b></b><span></span><small></small><button class="chip" id="skip">다음 웨이브 시작 ↗</button></div>
  <div id="run-debug" hidden></div><section id="outcome" hidden><div class="run-card"></div></section>`
     );
@@ -80,7 +84,11 @@ export class RunView {
     const s = r.stats,
       win = r.phase === 'VICTORY',
       rank = rating(s, r.settings, win);
-    const report = this.records.finish(r, this.qa);
+    const report =
+      r.settings.officialBoss && !this.qa
+        ? tr('보스 도전 · 별도 기록', 'Boss challenge · separate record')
+        : this.records.finish(r, this.qa);
+    const fresh = new Profile().finish(r, this.records, this.qa);
     if (this.records.newUnlocks.length) audio.signal('unlock');
     if (report.startsWith('NEW')) audio.signal('record');
     el('outcome').hidden = false;
@@ -123,6 +131,24 @@ export class RunView {
  <p>완료 ${s.cleared}웨이브 · 미션 보너스 ${s.missions}회 · 가한 피해 ${s.dealt} · 받은 피해 ${s.taken}<br>최고 연쇄 ${s.chain} · 완벽 방어 ${s.perfect} · 폭발 ${s.bursts} · 수집 ${s.collections}회<br>재활용 ${s.unique}개 / ${s.uniqueMass.toFixed(1)}kg · 반복 포함 ${s.mass.toFixed(1)}kg · 조립 ${s.assemblies}회<br>${plans.map((p, i) => p.name + ' ' + s.weapons[i].toFixed(1) + 's').join(' · ')}</p>
  <p>평가 ${rank.points}점　${grades.map(([n, g]) => g + ' ≥ ' + n).join(' / ')}<br>완주 또는 무한 25파 20점 · 완료 웨이브당 1점(최대 25) · 기본 점수 4천당 1점(최대 25) · 미션당 1.5점(최대 15) · 가한 피해 ÷ (받은 피해 + 100) ÷ 4(최대 10) · 난이도 점수 배율 × 6</p></details>
  <div class="actions"><button class="primary" id="retry">재도전 ↗</button><a class="chip" href="?mode=${r.settings.challenge ? 'boss' : r.settings.mode}">난이도 변경</a><a class="chip" href="?">메인 메뉴</a><a class="chip" href="?mode=training">훈련장</a></div>`;
+    if (fresh.length) audio.signal('unlock');
+    const result = el('outcome').firstElementChild!;
+    result
+      .querySelector('.actions')!
+      .insertAdjacentHTML(
+        'beforebegin',
+        '<p class="awarded">' +
+          fresh.map((n) => '★ ' + n).join(' · ') +
+          '</p><a href="' +
+          link('records') +
+          '">' +
+          tr('전투 기록실', 'Battle Records') +
+          '</a>　<a href="' +
+          link('awards') +
+          '">' +
+          tr('업적', 'Achievements') +
+          '</a>'
+      );
     el('retry').onclick = () => el('restart').click();
     el('retry').focus();
   }
@@ -211,6 +237,19 @@ export class RunView {
         : r.settings.mode.toUpperCase()) +
       ' / ' +
       r.settings.level.toUpperCase();
+    set(
+      'scores',
+      (r.settings.practice
+        ? tr('훈련', 'PRACTICE')
+        : 'BEST ' +
+          this.records.best(r.settings.mode, r.settings.level).score) +
+        ' · ' +
+        c.damage.combo +
+        ' HIT / ' +
+        s.combo +
+        ' · ×' +
+        r.session.burst.chain.best
+    );
     set(
       'wave-line',
       `STAGE ${p.stage.id} · ${p.stage.name}　 /　 WAVE ${number}${r.settings.mode === 'campaign' ? ' / 25' : ' / ∞'}`
