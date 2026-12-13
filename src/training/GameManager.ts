@@ -1,4 +1,5 @@
 import './training.css';
+import { TitanView } from './titan/TitanView.ts';
 import { DestructionView } from './destruction/DestructionView.ts';
 import { BurstView } from './burst/BurstView.ts';
 import { burstLabels } from './burst/BurstConfig.ts';
@@ -36,6 +37,7 @@ export function startTraining(options?: BattleOptions) {
           new URLSearchParams(location.search).has('stress')
         ? 112
         : 48;
+  const titan = new TitanView(scene.scene);
   const guard = new ShieldView(scene.scene);
   const burst = new BurstView(scene.scene);
   const battle = options ? new CombatView(scene) : undefined;
@@ -66,6 +68,7 @@ export function startTraining(options?: BattleOptions) {
     paused = !paused;
     input.clear();
     session.field.cancel();
+    session.titan.pause();
     session.burst.cancel();
     acc = 0;
     el('settings').hidden = !paused;
@@ -87,6 +90,7 @@ export function startTraining(options?: BattleOptions) {
     if (!shake) scene.camera.shake = 0;
   };
   el('restart').onclick = () => {
+    session.titan.clear();
     session.environment?.dispose();
     audio.lastPlayed.clear();
     session.arena.physics.dispose();
@@ -166,6 +170,22 @@ export function startTraining(options?: BattleOptions) {
     scene.sync(session.arena, p, session.time, field);
     motion.draw(session, scene, input);
     for (const e of session.collisions.events) {
+      if (e.type === 'titan') {
+        audio.play(e, p.body.position);
+        if (
+          e.label === 'titanHit' ||
+          e.label === 'slamWave' ||
+          e.label === 'railImpact'
+        ) {
+          if (shake)
+            scene.camera.shake = Math.max(
+              scene.camera.shake,
+              e.label === 'slamWave' ? 0.22 : 0.09
+            );
+          if (burst.rich) effects.cue(e);
+        }
+        continue;
+      }
       if (e.type === 'structure') {
         if (e.label === e.label?.toUpperCase()) battle?.cue(e, session.time);
         audio.play(e, p.body.position);
@@ -239,6 +259,7 @@ export function startTraining(options?: BattleOptions) {
     );
     if (combat) battle!.draw(combat, effects);
     destruction?.draw(effects, burst.rich);
+    titan.draw(session.titan, input, burst.rich);
     guard.draw();
     burst.draw();
     scene.renderer.render(scene.scene, scene.camera.camera);

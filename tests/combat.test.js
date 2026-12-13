@@ -38,7 +38,7 @@ test('all rosters, valid spawns, movement, group attack budget and real player d
       c.living,
       [
         5, 3, 4, 3, 4, 10, 18, 6, 5, 20, 5, 9, 20, 12, 7, 18, 15, 10, 25, 8, 8,
-        6, 15, 14, 25,
+        6, 15, 14, 25, 5, 14, 16, 8, 8, 13, 25, 28,
       ][i]
     );
     for (const e of c.enemies)

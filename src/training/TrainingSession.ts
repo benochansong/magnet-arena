@@ -10,7 +10,10 @@ import { BurstManager } from './burst/BurstManager.ts';
 import type { BurstRules } from './burst/BurstConfig.ts';
 import { DestructionManager } from './destruction/DestructionManager.ts';
 import { layout } from './destruction/DestructionConfig.ts';
+import { TitanAssembly } from './titan/TitanAssembly.ts';
+import type { TitanRules } from './titan/AssemblyConfig.ts';
 export class TrainingSession {
+  titan: TitanAssembly;
   environment?: DestructionManager;
   burst: BurstManager;
   shield: ShieldManager;
@@ -24,7 +27,8 @@ export class TrainingSession {
     count?: number,
     options?: BattleOptions,
     upgrades?: ShieldUpgrades,
-    burstRules?: Partial<BurstRules>
+    burstRules?: Partial<BurstRules>,
+    titanRules?: Partial<TitanRules>
   ) {
     const index = options?.scenario ?? -1;
     const dense = index >= 13;
@@ -33,7 +37,9 @@ export class TrainingSession {
       (dense
         ? options?.stress
           ? 160
-          : [40, 60, 50, 60, 60, 80, 50, 40, 48, 60, 50, 64][index - 13]
+          : index >= 25
+            ? 64
+            : [40, 60, 50, 60, 60, 80, 50, 40, 48, 60, 50, 64][index - 13]
         : 48);
     const sites = layout(index);
     this.arena = new ArenaManager(number, !!options, dense, sites);
@@ -46,6 +52,7 @@ export class TrainingSession {
         this,
         sites
       );
+    this.titan = new TitanAssembly(this, index, titanRules);
     if (options) this.combat = new CombatManager(this, options);
   }
   step(input: Command) {
@@ -54,7 +61,8 @@ export class TrainingSession {
     this.time += dt;
     this.collisions.time = this.time;
     this.player.move(input, dt, this.arena, this.field, this.collisions);
-    this.field.update(input, this.player, this.arena, this.collisions, dt);
+    const fieldInput = this.titan.step(input, dt);
+    this.field.update(fieldInput, this.player, this.arena, this.collisions, dt);
     this.burst.step(input, dt);
     this.combat?.before(dt);
     this.arena.moveTargets(this.time, dt);
@@ -66,12 +74,15 @@ export class TrainingSession {
         if (speed > config.topSpeed)
           m.body.velocity.scale(config.topSpeed / speed, m.body.velocity);
       }
+    this.titan.after();
     this.environment?.step(input);
     this.player.afterStep(this.arena, this.collisions);
+    this.titan.weapon.landed();
     if (this.combat) {
       this.shield.collision.after();
       this.combat.after();
       if (this.combat.result) {
+        this.titan.clear();
         this.shield.stop(this.player.hp <= 0);
         this.burst.clear();
       } else if (this.player.state === 'STAGGER') this.burst.cancel();

@@ -210,7 +210,12 @@ export class EffectsManager {
     });
     for (const item of a.metals) {
       const v = item.body.position;
-      if (item.slot >= 0 && !m.shield?.engaged && d < this.dots.length) {
+      if (
+        item.slot >= 0 &&
+        !item.assembly &&
+        !m.shield?.engaged &&
+        d < this.dots.length
+      ) {
         this.coords.set([origin.x, origin.y + 0.7, origin.z, v.x, v.y, v.z], n);
         n += 6;
         const k = (time * 1.6 + item.id * 0.13) % 1;

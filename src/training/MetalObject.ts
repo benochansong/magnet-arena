@@ -4,18 +4,22 @@ import type { Group } from 'three';
 import { durability } from './shield/ShieldConfig.ts';
 import type { AttackRoot } from './burst/BurstConfig.ts';
 export class MetalObject {
+  assembly?: 'weapon' | 'golem' | 'armor' | 'reserve' | 'rolling';
+  displayScale = 1;
   sourceId?: number;
   fallingUntil = 0;
   get material() {
     const shield = this.state === 'ORBITING' || this.state === 'DEPLOYING';
     const fired = this.state === 'LAUNCHED' || this.state === 'IMPACTED';
-    const owner = shield
-      ? 'shield'
-      : this.slot >= 0
-        ? 'field'
-        : fired
-          ? 'projectile'
-          : 'arena';
+    const owner =
+      this.assembly ??
+      (shield
+        ? 'shield'
+        : this.slot >= 0
+          ? 'field'
+          : fired
+            ? 'projectile'
+            : 'arena');
     return {
       id: this.id,
       mass: this.mass,
@@ -47,6 +51,7 @@ export class MetalObject {
   model?: Group;
   spawn: Vec3;
   state:
+    | 'ASSEMBLED'
     | 'IDLE'
     | 'ATTRACTING'
     | 'HELD'

@@ -431,12 +431,24 @@ const layouts: Kind[][] = [
   all,
 ];
 export function layout(index: number) {
-  return (layouts[index - 19] ?? []).map((kind, i) => ({
-    kind,
-    design: designs[kind],
-    x: sites[i][0],
-    z: sites[i][1],
-  }));
+  const titan: Kind[][] = [
+    ['wall', 'machine', 'column', 'rack', 'crane', 'frame'],
+    ['barrier', 'barrier', 'wall', 'fence', 'rack', 'door'],
+    ['rail', 'drum', 'chair', 'bench'],
+    ['machine', 'door', 'generator', 'wall'],
+    layouts[4],
+    layouts[2],
+    all.slice(0, 12),
+    all,
+  ];
+  return (index >= 25 ? titan[index - 25] : (layouts[index - 19] ?? [])).map(
+    (kind, i) => ({
+      kind,
+      design: designs[kind],
+      x: sites[i][0],
+      z: sites[i][1],
+    })
+  );
 }
 export type Site = ReturnType<typeof layout>[number];
 export function occupied(sites: Site[], x: number, z: number, r: number) {

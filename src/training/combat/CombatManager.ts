@@ -33,6 +33,7 @@ export class CombatManager {
     this.options = options;
     this.nav = new Navigation(s.arena);
     this.shots.intercept = (from, to, power, limit) =>
+      s.titan.weapon.golem?.intercept(from, to, power, limit) ||
       s.shield.collision.projectile(from, to, power, limit);
     this.damage = new DamageSystem(s, options.level);
     const counts = scenarios[options.scenario].counts;
@@ -104,7 +105,11 @@ export class CombatManager {
     return active < this.level.slots;
   }
   decide(e: Enemy) {
-    const target = this.s.player.body.position,
+    const w = this.s.titan.weapon;
+    const target =
+        e.kind === 'gunner' && e.id % 2 === 0 && w.golem && this.s.titan.online
+          ? w.center
+          : this.s.player.body.position,
       delta = target.vsub(e.pos);
     delta.y = 0;
     const d = Math.max(0.01, delta.length());
@@ -113,6 +118,33 @@ export class CombatManager {
     e.slam =
       e.kind === 'titan' && e.nextSlam <= this.s.time && d < rules.slamRadius;
     const reach = e.slam ? rules.slamRadius : e.spec.range;
+    const titan = this.s.titan;
+    if (titan.online) {
+      if (
+        e.kind === 'scout' &&
+        titan.index === 0 &&
+        w.attackTime > 0 &&
+        d < 6 &&
+        (this.options.level === 'hard' ||
+          (e.id % 3 !== 0 && this.options.level !== 'easy'))
+      ) {
+        e.enter('RETREAT');
+        this.nav.steer(e, this.enemies, target, e.id % 2 ? 1 : -1, -0.65);
+        return;
+      }
+      if (e.kind === 'striker' && titan.state === 'RECOVERING')
+        e.cooldown -= 0.12;
+      if (
+        e.kind === 'gunner' &&
+        d < 8 &&
+        clear &&
+        this.options.level !== 'easy'
+      ) {
+        e.enter('RETREAT');
+        this.nav.steer(e, this.enemies, target, 0.32, -1);
+        return;
+      }
+    }
     if (clear && d <= reach && e.cooldown <= 0 && this.canAttack(e)) {
       e.origin.copy(e.pos);
       e.aimY = (target.y + 0.36 - e.pos.y) / d;

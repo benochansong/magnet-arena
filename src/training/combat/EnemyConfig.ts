@@ -141,6 +141,20 @@ export const scenarios: {
     name: 'TOTAL ARENA DESTRUCTION',
     counts: { scout: 5, striker: 3, gunner: 3, guard: 2, titan: 2, drone: 10 },
   },
+  { name: 'TITAN CRUSH', counts: { titan: 2, guard: 3 } },
+  { name: 'IRON RAMPAGE', counts: { scout: 10, striker: 4 } },
+  { name: 'BLADE MASTER', counts: { scout: 8, drone: 8 } },
+  { name: 'TITAN BOXER', counts: { striker: 5, guard: 3 } },
+  { name: 'MAGNETIC MARKSMAN', counts: { gunner: 6, titan: 2 } },
+  {
+    name: 'GOLEM COMMANDER',
+    counts: { scout: 6, striker: 3, gunner: 3, titan: 1 },
+  },
+  { name: 'TORNADO DISASTER', counts: { scout: 10, drone: 15 } },
+  {
+    name: 'TITAN ASCENSION',
+    counts: { scout: 5, striker: 4, gunner: 4, guard: 3, titan: 2, drone: 10 },
+  },
 ];
 export const combatRules = {
   chargeSpeed: 16,

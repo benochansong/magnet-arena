@@ -21,6 +21,9 @@ export interface Command {
   attack?: number;
   selected?: number;
   part?: number;
+  assemble?: boolean;
+  blueprint?: boolean;
+  choose?: number;
   sprint?: boolean;
   dash?: boolean;
   grapple?: boolean;
@@ -51,6 +54,7 @@ export class PlayerController {
     allowSleep: false,
     collisionFilterGroup: 2,
   });
+  armorScale = 1;
   hp = config.hp;
   facing = { x: 0, z: -1 };
   state: State = 'IDLE';
@@ -270,7 +274,9 @@ export class PlayerController {
       this.steer(0, 0, config.braking * dt);
     } else if (this.grounded) {
       const sprint = input.sprint && !!(x || z),
-        speed = sprint ? config.sprintSpeed : config.moveSpeed;
+        speed =
+          (sprint ? config.sprintSpeed : config.moveSpeed) *
+          (this.armorScale > 1 ? 0.8 : 1);
       const acceleration =
         config.acceleration *
         (f.shield?.engaged && f.shield.mode === 1 ? 0.87 : 1) *

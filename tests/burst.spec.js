@@ -10,7 +10,7 @@ test('offline 19 missions, Q release, mode lock, shared cooldown, pause cancella
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(resolve('dist/index.html')).href);
   await page.locator('#battle-link').click();
-  await expect(page.locator('#missions button')).toHaveCount(25);
+  await expect(page.locator('#missions button')).toHaveCount(33);
   await page.screenshot({ path: info.outputPath('missions.png') });
   await page.locator('[data-scenario="13"]').click();
   const key = (k) => page.keyboard.press(k);

@@ -9,6 +9,7 @@ const tau = Math.PI * 2;
 const palette = [
   ...profiles.map((p) => new T.Color(p.color)),
   new T.Color(0xff4535),
+  new T.Color(0x83ffe0), // Assembly impact and armored landing
 ];
 export class BurstView {
   system!: BurstManager;

@@ -1,6 +1,22 @@
 import type { Command } from './PlayerController.ts';
 export class InputManager {
   pointer: { x: number; y: number } | null = null;
+  tStart = -1;
+  get wheel() {
+    return this.tStart >= 0 && performance.now() - this.tStart >= 340;
+  }
+  get selection() {
+    const p = this.pointer;
+    if (!p || Math.hypot(p.x - innerWidth / 2, p.y - innerHeight / 2) < 32)
+      return undefined;
+    return (
+      (Math.round(
+        (Math.atan2(p.x - innerWidth / 2, innerHeight / 2 - p.y) * 4) / Math.PI
+      ) +
+        8) %
+      8
+    );
+  }
   keys = new Set<string>();
   anchor?: number;
   left = false;
@@ -21,6 +37,8 @@ export class InputManager {
       'ArrowDown',
       'ArrowRight',
       'KeyG',
+      'KeyR',
+      'KeyT',
       'KeyE',
       'KeyQ',
       'KeyB',
@@ -47,6 +65,9 @@ export class InputManager {
       e.preventDefault();
       this.keys.add(e.code);
       if (e.repeat) return;
+      if (e.code === 'KeyT') this.tStart = performance.now();
+      if (this.wheel) return;
+      if (e.code === 'KeyR') this.queue.assemble = true;
       if (e.code === 'KeyG') this.queue.cycle = true;
       if (e.code === 'KeyB') this.queue.burstMode = true;
       if (e.code === 'KeyQ') this.queue.burstStart = true;
@@ -62,6 +83,13 @@ export class InputManager {
     window.addEventListener('keyup', (e) => {
       if (e.code === 'KeyQ' && this.keys.has(e.code) && active())
         this.queue.burstEnd = true;
+      if (e.code === 'KeyT' && active() && this.tStart >= 0) {
+        if (this.wheel) {
+          this.queue.choose = this.selection;
+          this.right = this.left = false;
+        } else this.queue.blueprint = true;
+        this.tStart = -1;
+      }
       this.keys.delete(e.code);
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -88,6 +116,7 @@ export class InputManager {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   clear() {
+    this.tStart = -1;
     this.keys.clear();
     this.left = false;
     this.right = false;
@@ -108,6 +137,7 @@ export class InputManager {
       ...this.queue,
     };
     this.queue = {};
+    if (this.wheel) return { mx: cmd.mx, mz: cmd.mz, pull: false, aim };
     return cmd;
   }
 }

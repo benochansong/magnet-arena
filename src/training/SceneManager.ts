@@ -367,6 +367,7 @@ export class SceneManager {
     field: MagnetSystem
   ) {
     for (const m of a.metals) {
+      m.model!.scale.setScalar(m.displayScale);
       m.model!.position.copy(m.body.position);
       m.model!.quaternion.copy(m.body.quaternion);
     }
@@ -382,6 +383,7 @@ export class SceneManager {
         b.mesh.setMatrixAt(i, part.matrixWorld);
         const m = a.metals[part.parent!.userData.metalIndex];
         if (!m.durability) tint.setRGB(0.35, 0.26, 0.23);
+        else if (m.assembly) tint.setRGB(1.3, 1.64, 1.7);
         else if (m.state === 'ORBITING') {
           if (m.durability < m.maxDurability * 0.4)
             tint.setRGB(2.5, 0.68, 0.45);
@@ -397,6 +399,7 @@ export class SceneManager {
       b.mesh.instanceMatrix.needsUpdate = true;
     }
     const pos = p.body.position;
+    this.operator.scale.setScalar(p.armorScale);
     this.operator.position.set(pos.x, pos.y - 0.55, pos.z);
     if (this.shadows) {
       this.shadows.count = a.metals.length + 1;

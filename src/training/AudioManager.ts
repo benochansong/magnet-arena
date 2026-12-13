@@ -1,7 +1,21 @@
 import type { Cue } from './CollisionSystem.ts';
 import type { ShieldManager } from './shield/ShieldManager.ts';
 import { limits } from './destruction/DestructionConfig.ts';
+import { plans } from './titan/AssemblyConfig.ts';
 const industrial: Record<string, number> = {
+  ...Object.fromEntries(plans.map((plan) => [plan.name, plan.sound])),
+  assemble: 402,
+  bind: 848,
+  online: 1170,
+  armorBreak: 106,
+  dismantle: 332,
+  railImpact: 162,
+  titanHit: 91,
+  footfall: 59,
+  slamWave: 51,
+  windUp: 708,
+  rolling: 83,
+  salvage: 390,
   fracture: 547,
   dent: 196,
   grind: 329,
@@ -183,7 +197,10 @@ export class AudioManager {
       t = c.currentTime;
     if (e.type === 'impact' && t - this.last < 0.08) return;
     if (e.type === 'impact') this.last = t;
-    const key = e.type === 'structure' ? (e.label ?? e.type) : e.type;
+    const key =
+      e.type === 'structure' || e.type === 'titan'
+        ? (e.label ?? e.type)
+        : e.type;
     if (t - (this.lastPlayed.get(key) ?? -1) < 0.075) return;
     this.voices++;
     const o = c.createOscillator(),

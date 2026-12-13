@@ -124,6 +124,7 @@ export class DamageSystem {
     const s = this.session,
       p = s.player;
     if (p.hp <= 0 || p.invulnerableFor > 0) return false;
+    raw = s.titan.weapon.protect(raw, source);
     const amount = Math.max(
       1,
       Math.round(raw * difficulty[this.level].damage - rules.defense)
@@ -290,7 +291,7 @@ export class DamageSystem {
         Number(credit.air) * 15 +
         Number(credit.fast) * 10 +
         Number(credit.counter) * 15 +
-        Number(credit.enhanced) * 35 +
+        Number(!!credit.enhanced) * 35 +
         depth * 15;
       fx.score += Math.round(
         (amount + bonus + (e.hp === 0 ? 100 : 0)) *

@@ -439,6 +439,7 @@ export class DestructionManager implements StructurePort {
     if (m.sourceId === undefined || this.recycled.has(m.id)) return;
     this.recycled.add(m.id);
     this.stats.recycledMass += m.mass;
+    this.s.titan.combos.recycle(m.mass);
   }
   reward(m: MetalObject, e: Enemy, c: Credit) {
     const s = this.s,

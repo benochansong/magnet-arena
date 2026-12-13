@@ -6,6 +6,7 @@ import type { GuardCue } from './shield/ShieldConfig.ts';
 import type { BurstCue } from './burst/BurstConfig.ts';
 export interface Cue {
   type:
+    | 'titan'
     | 'structure'
     | BurstCue
     | GuardCue

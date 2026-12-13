@@ -115,7 +115,14 @@ export class MagnetSystem {
         (1.8 * (v.x * p.facing.x + v.z * p.facing.z)) / Math.max(0.1, length)
       );
     };
-    candidates.sort((l, r) => rank(l) - rank(r));
+    const titan = this.shield?.session.titan;
+    if (titan?.recommend && this.pullMode === 0) {
+      const fit = (m: MetalObject) =>
+        Math.abs(m.mass - 16) * 1.1 +
+        rank(m) -
+        (titan.plan.match.test(m.spec.name) ? 1.2 : 0);
+      candidates.sort((a, b) => fit(a) - fit(b));
+    } else candidates.sort((l, r) => rank(l) - rank(r));
     for (const m of candidates) {
       if (this.held.length >= config.slots) break;
       if (this.pullMode === 1 && m.id !== input.selected) continue;
@@ -127,6 +134,8 @@ export class MagnetSystem {
     if (m.slot >= 0 || !m.magnetic || !m.durability) return;
     m.fallingUntil = 0;
     this.shield?.session.environment?.recycle(m);
+    if (this.shield?.session.titan?.recommend)
+      this.shield.session.titan.cue('salvage', m.body.position);
     m.enhanced = false;
     m.root = undefined;
     const occupied = new Set(this.held.map((x) => x.slot));
