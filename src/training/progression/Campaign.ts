@@ -53,7 +53,10 @@ export type Settings = {
   test?: number;
   start?: number;
   mission?: number;
+  arena?: number;
+  practice?: boolean;
 };
+import { quotas, trials as worlds, hints, names } from '../world/Worlds.ts';
 export const stages = [
   ['ABANDONED FACTORY', 19, 'IRON_GUARDIAN', '기본 자력 · 추격전', 60],
   ['SCRAP CITY', 23, 'SCRAP_BEHEMOTH', '방패 · 중장갑 돌파', 64],
@@ -62,11 +65,11 @@ export const stages = [
   ['THE CORE', 24, 'MAGNET_OVERLORD', '복합 엘리트 · 전면전', 76],
 ].map(([name, layout, boss, hint, count], i) => ({
   id: i + 1,
-  name: String(name),
-  arena: 'FOUNDRY_' + layout,
+  name: names[i],
+  arena: names[i].replaceAll(' ', '_'),
   layout: Number(layout),
-  hint: String(hint),
-  count: Number(count),
+  hint: hints[i],
+  count: quotas[i].reduce((a, b) => a + b, 0),
   boss: {
     id: String(boss),
     kind: 'titan' as Kind,
@@ -139,7 +142,12 @@ export type Order = {
   mark: boolean;
 };
 export function wavePlan(n: number, settings: Settings) {
-  const stage = stages[Math.floor((n - 1) / 5) % 5],
+  const stage =
+      stages[
+        settings.mode === 'endless' && settings.arena
+          ? settings.arena - 1
+          : Math.floor((n - 1) / 5) % 5
+      ],
     level = levels[settings.level],
     boss = n % 5 === 0;
   const row = n <= 25 ? n - 1 : boss ? 24 : 20 + ((n + Math.floor(n / 5)) % 4);
@@ -239,7 +247,9 @@ export const scenarios = [
   'ENDLESS SURVIVAL',
   'FULL CAMPAIGN',
   ...trials,
+  ...worlds,
 ];
 export const starts = [
   1, 1, 19, 14, 1, 5, 10, 31, 1, 1, 20, 6, 17, 7, 6, 16, 16, 11, 18, 19, 1, 31,
+  1, 6, 11, 16, 21, 23, 5, 31, 1,
 ];

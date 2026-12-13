@@ -129,6 +129,9 @@ export class Records {
         for (const level of Object.keys(levels)) {
           const id = mode + '/' + level;
           this.data[id] = record(v.data?.[id] ?? v[mode]?.[level]);
+          if (mode === 'endless')
+            for (let i = 1; i <= 5; i++)
+              this.data[id + '/' + i] = record(v.data?.[id + '/' + i]);
         }
       if (!v.meta) {
         const prior = Object.values(this.data);
@@ -140,8 +143,10 @@ export class Records {
       /* corrupt or disabled storage starts with defaults */
     }
   }
-  best(mode: Mode, level: Level) {
-    return (this.data[mode + '/' + level] ??= record());
+  best(mode: Mode, level: Level, arena?: number) {
+    return (this.data[
+      mode + '/' + level + (arena && mode === 'endless' ? '/' + arena : '')
+    ] ??= record());
   }
   write() {
     if (!this.storage) return false;
@@ -175,6 +180,14 @@ export class Records {
       t.combo > b.combo ||
       t.chain > b.chain ||
       (won && (!b.fastest || t.time < b.fastest));
+    if (r.settings.mode === 'endless') {
+      const a = this.best('endless', r.settings.level, r.plan.stage.id);
+      a.plays++;
+      a.score = Math.max(a.score, r.score);
+      a.wave = Math.max(a.wave, r.plan.n);
+      a.combo = Math.max(a.combo, t.combo);
+      a.chain = Math.max(a.chain, t.chain);
+    }
     b.plays++;
     b.wave = Math.max(b.wave, r.plan.n);
     b.score = Math.max(b.score, r.score);

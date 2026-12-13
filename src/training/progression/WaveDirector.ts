@@ -92,6 +92,13 @@ export class WaveDirector {
   locate(radius: number, min: number, y: number) {
     const s = this.run.session,
       player = s.player.body.position;
+    const zone = s.arena.zone;
+    if (zone)
+      for (let i = 0; i < zone.gates.length; i++) {
+        const [x, z] = zone.gates[++this.cursor % zone.gates.length],
+          p = new Vec3(x, y, z);
+        if (!zone.danger(p) && this.valid(p, radius, min)) return p;
+      }
     // A rotating grid covers the floor even when the usual approaches collapse.
     for (let i = 0; i < 600; i++) {
       const k = (++this.cursor * 317 + this.run.plan.n * 43) % 3025;
@@ -101,7 +108,7 @@ export class WaveDirector {
         p.distanceTo(player) > (this.intensity === 'RELIEF' ? 40 : 24)
       )
         continue;
-      if (this.valid(p, radius, min)) return p;
+      if (!zone?.danger(p) && this.valid(p, radius, min)) return p;
     }
   }
   supply(count: number, rain = false) {
@@ -189,7 +196,8 @@ export class WaveDirector {
     bot.boss = o.boss;
     bot.mark = o.mark;
     bot.coreAttacker =
-      plan.mission === 2 && (bot.kind === 'scout' || bot.kind === 'guard');
+      (plan.mission === 2 || r.defend) &&
+      (bot.kind === 'scout' || bot.kind === 'guard');
     if (r.settings.test === 38) spec.parts = 1;
     const has = (t: (typeof o.traits)[number]) => o.traits.includes(t);
     spec.hp = bot.hp = Math.round(

@@ -1,3 +1,5 @@
+import { resources } from './world/Worlds.ts';
+import type { World } from './world/World.ts';
 import { Body, Vec3 } from 'cannon-es';
 import { box, catalog, config, targets } from './GameConfig.ts';
 import { PhysicsWorld } from './PhysicsWorld.ts';
@@ -16,6 +18,7 @@ export interface Target {
   kick: Vec3;
 }
 export class ArenaManager {
+  zone?: World;
   fixedParts = new Set<Body>();
   physics: PhysicsWorld;
   course = new Course();
@@ -27,9 +30,10 @@ export class ArenaManager {
     combat = false,
     dense = false,
     sites: Site[] = [],
-    heavyStock = false
+    arenaIndex?: number
   ) {
     this.sites = sites;
+    const stock = arenaIndex === undefined ? null : resources(arenaIndex);
     this.physics = new PhysicsWorld(dense, sites.length > 0);
     // A wall's bounding sphere covers the arena. In crowded missions use
     // actual world-axis extents to reject pairs before compound shape tests.
@@ -63,9 +67,7 @@ export class ArenaManager {
       }
       if (dense) {
         // Progressive spiral fills the inner arena first without stacking large bodies.
-        // Replace two outer-ring items without increasing the body budget.
-        const stock = heavyStock && (i === 44 || i === 45) ? i - 31 : i % 13;
-        const metal = new MetalObject(i, catalog[stock], 0, 0),
+        const metal = new MetalObject(i, stock?.[i] ?? catalog[i % 13], 0, 0),
           r = metal.body.boundingRadius;
         for (let j = 0; j < 2400; j++) {
           const angle = (i * 29 + j) * 2.39996;

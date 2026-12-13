@@ -27,7 +27,9 @@ function favorite(values: number[], items: readonly { name: string }[]) {
   const best = Math.max(...values);
   return best ? items[values.indexOf(best)].name : '없음';
 }
+import { WorldView } from '../world/WorldView.ts';
 export class RunView {
+  world: WorldView;
   records = new Records();
   core = new T.Mesh(
     new T.OctahedronGeometry(0.85),
@@ -48,6 +50,7 @@ export class RunView {
  <div id="brief"><b></b><span></span><small></small><button class="chip" id="skip">다음 웨이브 시작 ↗</button></div>
  <div id="run-debug" hidden></div><section id="outcome" hidden><div class="run-card"></div></section>`
     );
+    this.world = new WorldView(scene);
     el('skip').onclick = () => {
       get().skip();
       el('arena').focus();
@@ -99,7 +102,9 @@ export class RunView {
       d = r.director,
       s = r.stats,
       state = r.state;
-    this.core.visible = r.active && p.mission === 2;
+    this.world.draw(r, audio);
+    this.core.visible =
+      r.active && (r.defend || p.mission === 2) && r.coreHp > 0;
     this.core.position.copy(r.core);
     this.core.rotation.y = s.time * 1.7;
     this.beacon.position.set(
@@ -175,7 +180,7 @@ export class RunView {
     );
     set(
       'objective',
-      `잔여 ${c.living}　대기 ${d.pending}　·　${goal(r)}　·　${c.damage.combo} HIT`
+      r.settings.practice?'자유 훈련 · 장치 버튼으로 환경 전환':`잔여 ${c.living}　대기 ${d.pending}　·　${goal(r)}　·　${c.damage.combo} HIT`
     );
     set(
       'dispatch',
@@ -210,7 +215,7 @@ export class RunView {
       if (state === 'STAGE_INTRO') {
         head = 'STAGE 0' + p.stage.id;
         title = p.stage.name;
-        sub = p.stage.hint;
+        sub = p.stage.hint + ' · WAVE ' + p.n + '–' + (p.n + 4);
       }
       if (state === 'WAVE_CLEAR' || state === 'INTERMISSION') {
         const next = r.next;

@@ -9,6 +9,14 @@ import type { ShieldManager } from './shield/ShieldManager.ts';
 import { base as baseMods, type Modifiers } from './evolution/Registry.ts';
 export class MagnetSystem {
   mods: Modifiers = baseMods;
+  zoneForce = 1;
+  zoneLaunch = 1;
+  zoneHeat = 1;
+  cooling = 1;
+  recovery = 1;
+  get force() {
+    return Math.min(3, this.mods.force * this.zoneForce);
+  }
   shield?: ShieldManager;
   held: MetalObject[] = [];
   energy = config.energy;
@@ -79,7 +87,10 @@ export class MagnetSystem {
   spend(cost: number, heat: number) {
     if (this.energy + 1e-9 < cost) return false;
     this.energy = Math.max(0, this.energy - cost);
-    this.heat = Math.min(config.heatMax, this.heat + heat * this.mods.heat);
+    this.heat = Math.min(
+      config.heatMax,
+      this.heat + heat * this.mods.heat * this.zoneHeat
+    );
     this.delay = config.regenDelay;
     return true;
   }
@@ -214,7 +225,7 @@ export class MagnetSystem {
           (config.spring *
             Math.min(
               3,
-              this.mods.force *
+              this.force *
                 (m.debris || m.sourceId !== undefined ? this.mods.scrap : 1)
             ) *
             load *
@@ -229,9 +240,7 @@ export class MagnetSystem {
       accel.y -= config.gravity;
       const force = accel.scale(m.mass),
         max =
-          config.maxForce *
-          this.mods.force *
-          (1 + 0.8 * this.boost + drift * 1.3);
+          config.maxForce * this.force * (1 + 0.8 * this.boost + drift * 1.3);
       if (force.length() > max) force.scale(max / force.length(), force);
       m.body.applyForce(force);
     }
@@ -270,7 +279,7 @@ export class MagnetSystem {
     const speed = Math.min(
       config.topSpeed - 1,
       base *
-        this.mods.launch *
+        Math.min(2, this.mods.launch * this.zoneLaunch) *
         (this.attack === 3 ? 1 + (config.maxOutput - 1) * charge : 1)
     );
     const flight = Math.min(1.15, dist / speed);
@@ -536,7 +545,7 @@ export class MagnetSystem {
     }
     if (this.energy === before && !input.pull && !wasHeavy) {
       this.recover(dt);
-      this.heat = Math.max(0, this.heat - config.heatCool * dt);
+      this.heat = Math.max(0, this.heat - config.heatCool * this.cooling * dt);
     }
     if (this.heat >= config.heatMax) {
       this.trip(p, fx);
@@ -556,7 +565,7 @@ export class MagnetSystem {
     if (!this.delay)
       this.energy = Math.min(
         this.mods.energy,
-        this.energy + this.mods.regen * dt
+        this.energy + Math.min(30, this.mods.regen * this.recovery) * dt
       );
   }
   warn(p: PlayerController, fx: CollisionSystem) {

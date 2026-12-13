@@ -1201,3 +1201,37 @@
     transition: none;
   }
 }
+
+#world-alert {
+  background:#101d25dd;
+  font-size: 12px;
+  color: #ffda79;
+  font-weight: 700;
+}
+#switches {
+  position: absolute;
+  z-index: 7;
+  top: 43%;
+  right: 18px;
+  width:128px;
+}
+#switches:not([hidden]){
+  display:grid;
+  gap:4px;
+  white-space: nowrap;
+}
+.trials-world {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+#world-select {
+  color: #88ffdf;
+  background: #111e25;
+  border: 1px solid #4e7073;
+  padding: 0.45rem;
+}
+#world-hint {
+  font-size: 0.86em;
+}

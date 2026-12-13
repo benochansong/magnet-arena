@@ -11,17 +11,29 @@ import { el, set } from '../UIManager.ts';
 import type { startTraining } from '../GameManager.ts';
 import { AudioManager } from '../AudioManager.ts';
 
+import { names, hints } from '../world/Worlds.ts';
 export function testLinks() {
   const qa =
     import.meta.env.DEV && new URLSearchParams(location.search).has('qa');
   el('missions').insertAdjacentHTML(
     'afterend',
-    '<h2>진행 테스트</h2><div class="trials">' +
+    '<h2>경기장 자유 훈련</h2><div class="trials-world">' +
+      names
+        .map(
+          (n, i) =>
+            '<a class="chip" href="?mode=campaign&test=' +
+            (56 + i) +
+            '&practice=1">' +
+            n +
+            '</a>'
+        )
+        .join(' ') +
+      '</div><h2>진행 테스트</h2><div class="trials">' +
       scenarios
         .map(
           (name, i) =>
             '<a class="chip" href="?mode=' +
-            (i === 7 || i === 21 ? 'endless' : 'campaign') +
+            (i === 7 || i === 21 || i === 29 ? 'endless' : 'campaign') +
             '&test=' +
             (i + 34) +
             (qa ? '&qa' : '') +
@@ -46,6 +58,11 @@ export function setup(mode: Mode, start: typeof startTraining) {
   menu.volume = records.prefs.volume / 100;
   menu.muted = records.prefs.muted;
   let level = records.last;
+  const practice =
+    !!test &&
+    test >= 56 &&
+    test <= 60 &&
+    new URLSearchParams(location.search).has('practice');
   const campaign = mode === 'campaign';
   document.body.className = 'training';
   document.body.dataset.progress = 'MODE_SETUP';
@@ -53,7 +70,9 @@ export function setup(mode: Mode, start: typeof startTraining) {
  <a href="${test ? '?mode=combat' : '?'}">← ${test ? '테스트 목록' : '메인 메뉴'}</a>
  <small>MAGNET ARENA　 /　 ${test ? 'TEST ' + test + '　기록 제외' : 'SURVIVAL WAR'}</small>
  <h1>${test ? scenarios[index] : campaign ? 'CAMPAIGN' : 'ENDLESS SURVIVAL'}</h1>
- <p>${campaign ? '폐공장에서 중앙 통제 시설까지 25웨이브를 돌파하세요.' : '생존하는 동안 전투가 계속됩니다. 31웨이브부터 최고 난이도로 순환합니다.'}<br>5웨이브마다 임시 보스와 지원 부대를 처치하면 폐공장 배치가 바뀝니다.</p>
+ <p>${campaign ? '폐공장에서 중앙 통제 시설까지 25웨이브를 돌파하세요.' : '생존하는 동안 전투가 계속됩니다. 31웨이브부터 최고 난이도로 순환합니다.'}<br>5웨이브마다 보스와 지원 부대를 돌파하세요.</p>
+ ${campaign ? '' : '<label>경기장 <select id="world-select">' + names.map((name, i) => '<option value="' + (i + 1) + '">' + name + '</option>').join('') + '<option value="0">RANDOM ARENA</option></select></label><p id="world-hint"></p>'}
+ ${practice ? '<p>자유 훈련 · 적 없음 · I 강화 · 환경 스위치 사용 가능</p>' : ''}
  <div id="levels">${Object.keys(levels)
    .map(
      (k) =>
@@ -73,7 +92,10 @@ export function setup(mode: Mode, start: typeof startTraining) {
       '[data-level]'
     ))
       b.setAttribute('aria-pressed', String(b.dataset.level === level));
-    const best = records.best(mode, level),
+    const arena = Number(el<HTMLSelectElement>('world-select')?.value) || 0;
+    if (!campaign)
+      set('world-hint', hints[arena - 1] ?? '무작위 한 곳 · 전체 최고 기록');
+    const best = records.best(mode, level, arena),
       l = levels[level];
     set(
       'adjust',
@@ -86,6 +108,7 @@ export function setup(mode: Mode, start: typeof startTraining) {
         : `이 브라우저　 /　 ${best.plays}회 · 최고 ${best.score.toLocaleString()}점 · ${campaign ? (best.cleared ? '최단 ' + clock(best.fastest) : '미완주') : 'WAVE ' + best.wave} · 콤보 ${best.combo} · 연쇄 ${best.chain}`
     );
   }
+  if (!campaign) el('world-select').onchange = refresh;
   refresh();
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-level]'))
     b.onclick = () => {
@@ -113,6 +136,10 @@ export function setup(mode: Mode, start: typeof startTraining) {
       test === 37
         ? Number(el<HTMLSelectElement>('mission-pick').value)
         : undefined;
-    start(undefined, { mode, level, test, start: n, mission });
+    const arena = campaign
+      ? undefined
+      : Number(el<HTMLSelectElement>('world-select').value) ||
+        1 + Math.floor(Math.random() * 5);
+    start(undefined, { mode, level, test, start: n, mission, arena, practice });
   };
 }

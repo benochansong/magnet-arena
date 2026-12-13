@@ -5,6 +5,8 @@ import { durability } from './shield/ShieldConfig.ts';
 import type { AttackRoot } from './burst/BurstConfig.ts';
 export class MetalObject {
   assembly?: 'weapon' | 'golem' | 'armor' | 'reserve' | 'rolling';
+  chargedUntil = 0;
+  compressed = false;
   displayScale = 1;
   sourceId?: number;
   fallingUntil = 0;

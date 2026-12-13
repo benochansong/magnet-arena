@@ -369,6 +369,7 @@ export class SceneManager {
   ) {
     for (const m of a.metals) {
       m.model!.scale.setScalar(m.displayScale);
+      if (m.compressed && !m.assembly) m.model!.scale.y *= 0.68;
       m.model!.position.copy(m.body.position);
       m.model!.quaternion.copy(m.body.quaternion);
     }

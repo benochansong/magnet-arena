@@ -185,11 +185,14 @@ export class DamageSystem {
       (credit ? m.power : 0.32);
     this.hit(
       e,
-      base * (m.fallingUntil > time ? this.session.field.mods.collapse : 1),
+      base *
+        (credit && m.chargedUntil > time ? 1.2 : 1) *
+        (m.fallingUntil > time ? this.session.field.mods.collapse : 1),
       dir,
       credit,
       m.mass
     );
+    if (credit) m.chargedUntil = 0;
     if (credit && m.sourceId !== undefined)
       this.session.environment?.reward(m, e, credit);
   }

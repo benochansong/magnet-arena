@@ -343,7 +343,7 @@ test('giant golem threshold and ordinary fallback, awakened weapons retain mass 
   const s = fresh(50).session,
     t = s.titan;
   for (const m of s.arena.metals
-    .filter((m) => m.mass >= 10)
+    .filter((m) => m.magnetic && m.mass >= 10)
     .sort((a, b) => Math.abs(16 - a.mass) - Math.abs(16 - b.mass))
     .slice(0, 5))
     s.field.take(m);

@@ -171,3 +171,7 @@ Windows Chrome, AMD Radeon 880M, ANGLE D3D11, 개발 서버 1280×800, 동적 �
 ## 2026-12-13 · Phase 10 MAGNET EVOLUTION
 
 src/training/evolution에서 Database, Registry, Evolution, Effects, EvolutionView로 카드 정의, 계산, 추첨, 전투 효과, 화면을 분리했다. 강화가 끝나면 미처 놓지 못한 입력을 취소하고, 구역이 바뀌어도 남은 전설 대기시간을 유지한다. 진행 모드 외곽에 80kg과 120kg 금속을 배치했다. Records v3는 기존 기록과 옵션을 읽는다. [규칙](UPGRADE_SYSTEM.md)과 [검증 결과](PHASE_10_TEST_REPORT.md)에 실제 측정과 한계를 기록했다.
+
+## 2026-12-13 · Phase 11 WORLD OF METAL
+
+world/Worlds, World, WorldView로 배치, 물리와 화면을 분리했다. 진행과 자유 훈련, 무한 생존 기록을 연결했다. 구역별 구조물과 자원 수, 앵커, 이동 경로를 검사하고 기존 도감과 강화 화면까지 다시 확인했다. [검증 결과](PHASE_11_TEST_REPORT.md)를 기록했다.

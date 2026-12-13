@@ -126,11 +126,13 @@ export class SurvivalRun {
         this.growth.unlocks.add(id);
     }
     this.session = this.createStage();
+    if (!settings.test) this.timer = 3.5;
     this.director = new WaveDirector(this);
     this.rewards.start(this.plan.n);
   }
   createStage(old?: TrainingSession) {
     if (old) {
+      old.arena.zone?.stop();
       old.titan.clear();
       old.shield.stop(true);
       old.burst.clear();
@@ -145,6 +147,7 @@ export class SurvivalRun {
       scenario: stage.layout,
       level: this.settings.level === 'nightmare' ? 'hard' : this.settings.level,
       progression: true,
+      arenaIndex: stage.id - 1,
     });
     s.run = this;
     apply(s, this.growth.mods);
@@ -202,6 +205,9 @@ export class SurvivalRun {
     this.elapsed = 0;
     this.harvest.clear();
     this.coreHp = 300;
+    const zone = this.session.arena.zone!;
+    zone.bonus = 0;
+    zone.hit = false;
     this.marked =
       this.priority =
       this.eventDone =
@@ -231,7 +237,7 @@ export class SurvivalRun {
     if (stage) {
       this.session = this.createStage(this.session);
       this.phase = 'STAGE_INTRO';
-      this.timer = 1;
+      this.timer = this.settings.test ? 1 : 3.5;
       this.elapsed = 0;
       this.director = new WaveDirector(this);
     } else this.prepare();
@@ -239,8 +245,17 @@ export class SurvivalRun {
   skip() {
     if (!this.paused && this.phase === 'INTERMISSION') this.timer = 0;
   }
+  get defend() {
+    return (
+      !this.plan.boss &&
+      [1, 4].includes(this.plan.stage.id) &&
+      this.plan.n % 5 === 4
+    );
+  }
   target(e: Enemy) {
-    return this.active && e.coreAttacker ? this.core : undefined;
+    return this.active && this.coreHp > 0 && e.coreAttacker
+      ? this.core
+      : undefined;
   }
   damageCore(damage: number) {
     this.coreHp = Math.max(
@@ -279,6 +294,10 @@ export class SurvivalRun {
     const id = String(e.id);
     if (!this.active || !this.rewards.grant('kill-' + id, value)) return;
     this.stats.kills++;
+    const world = this.session.arena.zone!,
+      pos = this.session.player.body.position;
+    if (credit && (world.active('증폭', pos) || world.active('저중력', pos)))
+      world.bonus++;
     if (e.traits.includes('COMMANDER'))
       for (const ally of this.session.combat!.enemies) ally.commanded = false;
     if (credit && credit.mode >= 20) this.rewards.grant('titan-' + id, 75);
@@ -359,7 +378,7 @@ export class SurvivalRun {
       c.living ||
       this.director.pending ||
       s.player.hp <= 0 ||
-      this.coreHp <= 0 ||
+      (this.coreHp <= 0 && !this.defend) ||
       (p.mission === 1 && this.elapsed < p.limit) ||
       (p.mission === 3 && !this.marked) ||
       (p.boss &&
@@ -367,6 +386,11 @@ export class SurvivalRun {
         !c.enemies.some((e) => e.boss && !e.alive))
     )
       return;
+    if (s.arena.zone!.success()) {
+      this.rewards.grant('arena', 400);
+      this.notify('환경 목표 달성 +400', 'missionClear');
+    }
+    if (p.boss) s.arena.zone!.stop();
     this.phase = 'WAVE_CLEAR';
     this.timer = 1.1;
     t.cleared++;
@@ -428,6 +452,13 @@ export class SurvivalRun {
   }
   step(input: Command) {
     if (this.paused || this.over || this.selecting) return;
+    if (this.settings.practice) {
+      this.phase = 'WAVE_ACTIVE';
+      this.session.player.hp = this.session.field.mods.hp;
+      this.session.step(input);
+      this.stats.time += config.step;
+      return;
+    }
     const s = this.session,
       dt = config.step,
       d = s.combat!.damage,
@@ -477,14 +508,19 @@ export class SurvivalRun {
     ) {
       s.field.energy = Math.min(
         s.field.mods.energy,
-        s.field.energy + s.field.mods.regen * dt
+        s.field.energy +
+          Math.min(30, s.field.mods.regen * s.field.recovery) * dt
       );
-      s.field.heat = Math.max(0, s.field.heat - config.heatCool * dt);
+      s.field.heat = Math.max(
+        0,
+        s.field.heat - config.heatCool * s.field.cooling * dt
+      );
     }
     if (this.surge > t.time)
       s.field.energy = Math.min(s.field.mods.energy, s.field.energy + 8 * dt);
     if (s.player.hp <= 0) this.fail('장갑 소진 · 전투 피해');
-    else if (this.coreHp <= 0) this.fail('아군 에너지 코어 파괴');
+    else if (this.coreHp <= 0 && !this.defend)
+      this.fail('아군 에너지 코어 파괴');
     else if (this.active) {
       this.elapsed += dt;
       if (

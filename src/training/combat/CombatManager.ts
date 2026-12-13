@@ -18,6 +18,7 @@ export type BattleOptions = {
   level: Difficulty;
   stress?: boolean;
   progression?: boolean;
+  arenaIndex?: number;
 };
 export class CombatManager {
   s: TrainingSession;

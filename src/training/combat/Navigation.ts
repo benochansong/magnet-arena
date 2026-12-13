@@ -100,11 +100,11 @@ export class Navigation {
       (b) => b.collisionFilterGroup === 4
     );
     for (const b of arena.fixedParts) this.mark(b, true);
-    this.refresh();
     for (let i = 0; i < 3600; i++)
       this.open[i] = Number(
         clearPoint((i % 60) - 29.5, Math.floor(i / 60) - 29.5, 0.83)
       );
+    this.refresh();
   }
   index(x: number, z: number) {
     return Math.floor(x + 30) + 60 * Math.floor(z + 30);
@@ -173,6 +173,7 @@ export class Navigation {
           }
         }
     }
+    this.arena.zone?.steer(e, v);
     v.normalize();
     for (const other of all) {
       if (e === other || !other.alive) continue;

@@ -127,6 +127,17 @@ export class AudioManager {
       this.voices--;
     };
   }
+  ambience(i: number) {
+    const hz = [55, 73, 220, 98, 46][i];
+    this.note(hz, 1.95, 0.035);
+    this.note(hz * 2, 0.7, 0.023, 0.38);
+    if (i === 0 || i === 1)
+      for (let j = 0; j < 3; j++)
+        this.note(135 + i * 78, 0.09, 0.025, 0.26 * j);
+    if (i === 2) this.note(660, 0.38, 0.018, 0.89);
+    if (i === 3) this.note(99, 0.9, 0.025, 0.11);
+    if (i === 4) this.note(69, 1.6, 0.025, 0.7);
+  }
   signal(name: string) {
     const pitches: Record<string, number[]> = {
       choice: [294, 440, 588],
