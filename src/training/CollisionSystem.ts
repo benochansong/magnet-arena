@@ -45,6 +45,12 @@ export interface Cue {
   x: number;
   y: number;
   z: number;
+  speed?: number;
+  dx?: number;
+  dz?: number;
+  radius?: number;
+  boss?: boolean;
+  weapon?: boolean;
   amount?: number;
   label?: string;
   mass?: number;
@@ -112,12 +118,18 @@ export class CollisionSystem {
         )
           this.hit(m, target, speed);
         else if (this.events.length < 24) {
-          const p = m.body.position;
+          const p = m.body.position,
+            c = e.contact,
+            r = c.bi === m.body ? c.ri : c.rj,
+            sign = c.bi === m.body ? 1 : -1;
           this.events.push({
             type: 'impact',
-            x: p.x,
-            y: p.y,
-            z: p.z,
+            x: p.x + r.x,
+            y: p.y + r.y,
+            z: p.z + r.z,
+            dx: c.ni.x * sign,
+            dz: c.ni.z * sign,
+            speed,
             mass: m.mass,
           });
         }

@@ -16,7 +16,7 @@ test('offline library, test 43-55 and practice grants', async ({
   await expect(page.locator('.library article')).toHaveCount(48);
   await page.screenshot({ path: info.outputPath('library.png') });
   await page.goto('/?mode=combat');
-  await expect(page.locator('.trials a')).toHaveCount(43);
+  await expect(page.locator('.trials a')).toHaveCount(58);
   await page.goto('/?mode=training');
   await page.keyboard.press('KeyI');
   await page.locator('[data-id=slots]').click();

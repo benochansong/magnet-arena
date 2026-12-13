@@ -1269,3 +1269,66 @@
     #f6b59644 calc(var(--stops) - 2px) var(--stops)
   );
 }
+
+.tune {
+  border-top: 1px solid #355663;
+  padding: 11px 0;
+  color: #b5cfda;
+}
+.tune summary {
+  cursor: pointer;
+  color: #61ffe1;
+  font-weight: 700;
+}
+.tune input[type='range'],
+.tune select {
+  float: right;
+  accent-color: #4bf9e1;
+}
+.tune select {
+  background: #0b202e;
+  color: white;
+}
+.tune label {
+  min-height: 22px;
+}
+#cinema {
+  position: absolute;
+  left: 0;
+  bottom: 23%;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, #07111ef2, transparent);
+  text-align: center;
+  padding: 15px;
+  color: white;
+  z-index: 6;
+  pointer-events: none;
+}
+#cinema b {
+  display: block;
+  font: 900 clamp(20px, 3vw, 47px) var(--sans);
+  letter-spacing: 0.12em;
+}
+#cinema small,
+.battle-pop.crit {
+  color: #ffce72;
+}
+#cinema button {
+  pointer-events: auto;
+  position: absolute;
+  right: 4%;
+  bottom: 12%;
+}
+.battle-pop.crit {
+  font-size: 17px;
+  text-shadow: 0 2px 3px #280d01;
+}
+
+#trial-action {
+  position: absolute;
+  z-index: 5;
+  top: 38%;
+  left: 18px;
+  font-size: 12px;
+  color: #6bffdc;
+}

@@ -15,7 +15,11 @@ export class AimAssist {
   ends: T.Mesh[] = [];
   outline = new T.LineSegments(
     new T.BufferGeometry(),
-    new T.LineBasicMaterial({ vertexColors: true })
+    new T.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.44,
+    })
   );
   coords = new T.BufferAttribute(new Float32Array(256 * 24 * 3), 3);
   colors = new T.BufferAttribute(new Float32Array(256 * 24 * 3), 3);
@@ -70,7 +74,15 @@ export class AimAssist {
     this.target = undefined;
     if (!pointer) return;
     const hit = view.camera.ray.intersectObjects(
-      view.objects.children.filter((group) => group.visible),
+      view.objects.children.filter((group) => {
+        const m = a.metals[group.userData.metalIndex];
+        return (
+          group.visible &&
+          (!m ||
+            view.camera.ray.ray.distanceSqToPoint(group.position) <
+              (m.body.boundingRadius * Math.max(1, m.displayScale) + 0.2) ** 2)
+        );
+      }),
       true
     )[0];
     if (!hit) return;
@@ -97,6 +109,7 @@ export class AimAssist {
         (this.target ? view.targets[a.targets.indexOf(this.target)] : null);
     this.selection.visible = !!focus;
     if (focus) this.selection.box.setFromObject(focus);
+    this.outline.visible = f.pulling || !!f.pullMode;
     let index = 0;
     for (const m of a.metals) {
       const visible =

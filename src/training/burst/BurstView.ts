@@ -1,3 +1,4 @@
+import { ImpactClock } from '../visual/Impact.ts';
 import * as T from 'three';
 import type { Vec3 } from 'cannon-es';
 import type { BurstManager } from './BurstManager.ts';
@@ -16,9 +17,7 @@ export class BurstView {
   until = 0;
   next = 0;
   priority = 0;
-  slow = 0;
-  freeze = 0;
-  lock = 0;
+  impact = new ImpactClock();
   lines = new T.LineSegments(
     new T.BufferGeometry(),
     new T.LineBasicMaterial({
@@ -69,13 +68,8 @@ export class BurstView {
   }
   bind(b: BurstManager) {
     this.system = b;
-    this.until =
-      this.priority =
-      this.next =
-      this.freeze =
-      this.slow =
-      this.lock =
-        0;
+    this.until = this.priority = this.next = 0;
+    this.impact.reset();
     set('burst-message', '');
   }
   get rich() {
@@ -85,35 +79,11 @@ export class BurstView {
     );
   }
   delta(dt: number) {
-    if (!el<HTMLInputElement>('impact-time').checked) {
-      this.freeze = this.slow = 0;
-      return dt;
-    }
-    const stop = Math.min(dt, this.freeze);
-    this.freeze -= stop;
-    dt -= stop;
-    const slow = Math.min(dt, this.slow);
-    this.slow -= slow;
-    return dt - slow * 0.66;
+    return this.impact.delta(dt, el<HTMLInputElement>('impact-time').checked);
   }
   cue(e: Cue) {
+    this.impact.hit(e);
     const t = this.system.s.time;
-    if (this.lock < t && el<HTMLInputElement>('impact-time').checked) {
-      if (
-        (e.type === 'destroy' && (e.mass ?? 0) >= 120) ||
-        (e.type === 'cascade' && (e.strength ?? 0) >= 4)
-      ) {
-        this.slow = 0.16;
-        this.lock = t + 1.4;
-      } else if (
-        (e.type === 'hit' || e.type === 'critical' || e.type === 'break') &&
-        (e.amount ?? 0) > 34 &&
-        (e.mass ?? 0) >= 25
-      ) {
-        this.freeze = 0.05;
-        this.lock = t + 0.85;
-      }
-    }
     if (!(e.type in burstLabels) || !e.label) return;
     const rank =
       e.type === 'perfectBurst'
@@ -299,6 +269,17 @@ export class BurstView {
       const k = (fx ? b.rules.visual : 0.55) * (1 - (0.32 * r) / w.max);
       this.ring(w.origin, r, 0.13, c, k * 1.4, a, span);
       this.ring(w.origin, r, w.origin.y, c, k, a, span);
+      if (fx)
+        for (let j = 1; j < 4; j++)
+          this.ring(
+            w.origin,
+            r * (1 - j * 0.032),
+            0.09 + j * 0.13,
+            c,
+            k * (1 - j * 0.18),
+            a,
+            span
+          );
       if (!fx) continue;
       const count =
         w.mode === 4 ? 150 : w.mode === 5 ? 28 + w.credit.depth * 6 : 75;

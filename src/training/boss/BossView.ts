@@ -1,3 +1,4 @@
+import { alloy, bevel } from '../visual/Foundry.ts';
 import * as T from 'three';
 import { linear, palette, device } from './Patterns.ts';
 import type { Boss } from './Boss.ts';
@@ -21,7 +22,7 @@ const cone = floor(
   )
 );
 const lane = floor(new T.PlaneGeometry()).translate(0, 0, 0.5);
-const shell = new T.MeshStandardMaterial({ metalness: 0.53, roughness: 0.43 });
+const shell = alloy(0xffffff, 0.72, 0.35);
 const neon = new T.MeshBasicMaterial();
 const dark = 0x182330,
   silver = 0x8a98a6;
@@ -32,10 +33,10 @@ function batch(geometry: T.BufferGeometry, mat: T.Material) {
   return m;
 }
 export class BossView {
-  cubes = batch(new T.BoxGeometry(), shell);
+  cubes = batch(bevel, shell);
   lights = batch(new T.BoxGeometry(), neon);
   joints = batch(new T.CylinderGeometry(0.5, 0.5, 1, 12), shell);
-  rings = batch(floor(new T.TorusGeometry(1, 0.04, 6, 64)), neon);
+  rings = batch(floor(new T.TorusGeometry(1, 0.016, 6, 64)), neon);
   balls = batch(new T.IcosahedronGeometry(0.5, 2), neon);
   warn = new T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>(disc, warning);
   all = [this.cubes, this.lights, this.joints, this.rings, this.balls];
@@ -46,6 +47,10 @@ export class BossView {
   cue = -1;
   next = 0;
   constructor(scene: T.Scene) {
+    this.cubes.castShadow =
+      this.cubes.receiveShadow =
+      this.joints.castShadow =
+        true;
     scene.add(...this.all, this.warn);
     this.warn.visible = false;
     el('leader').insertAdjacentHTML(
@@ -58,14 +63,18 @@ export class BossView {
     this.warn.visible = false;
     const hud = el('boss-readout');
     hud.hidden = !b || !b.e.alive;
-    if (!b || b.state === 'DEAD') return;
+    if (!b || b.state === 'DEAD') {
+      this.last = undefined;
+      return;
+    }
     const s = b.s,
       e = b.e,
-      t = s.time,
+      t = s.time + (b.intro ? b.duration - b.timer : 0),
       i = b.i,
       c = palette[i],
       death = b.state === 'DYING' ? Math.min(1, t - b.deathAt) : 0;
     const t0 = b.duration ? 1 - b.timer / b.duration : 0;
+
     if (this.last !== b) {
       this.cue = -1;
       this.last = b;
@@ -73,14 +82,22 @@ export class BossView {
     }
     if (this.cue !== b.cue) {
       this.cue = b.cue;
+      if (!b.e.alive) audio.clear('boss');
       const hz = [98, 73, 330, 196, 110][i] * (1 + 0.1 * b.phase);
-      audio.note(hz, 0.45, 0.105);
-      audio.note(hz * (b.weak ? 2 : 1.5), 0.28, 0.075, 0.16);
+      audio.note(
+        hz,
+        0.45,
+        0.105,
+        0,
+        'boss',
+        Math.max(-1, Math.min(1, (e.pos.x - s.player.body.position.x) / 16))
+      );
+      audio.note(hz * (b.weak ? 2 : 1.5), 0.28, 0.075, 0.16, 'boss');
       if (b.cast.shape === 'ultimate' && b.aiming)
         for (let j = 0; j < 4; j++)
-          audio.note(hz * (2 + j * 0.4), 0.22, 0.09, 0.45 * j);
+          audio.note(hz * (2 + j * 0.4), 0.22, 0.09, 0.45 * j, 'boss');
     }
-    if (t >= this.next) {
+    if (t >= this.next || this.next - t > 0.08) {
       this.next = t + 0.065;
       const state = b.weak
         ? 'CORE EXPOSED'
@@ -126,6 +143,11 @@ export class BossView {
     const scale =
       [1, 1.25, 0.93, 1.32, 1.08][i] * (i === 4 && b.phase === 4 ? 1.42 : 1);
     root.scale.setScalar(scale * Math.max(0.1, 1 - death));
+    if (b.intro) {
+      root.position.y += (i === 2 ? 1.6 : 4) * (1 - Math.min(1, t0 * 3)) ** 2;
+      root.rotation.y += 0.3 * (1 - t0);
+    }
+    root.rotation.x = e.flash > 0 ? -0.095 : death * 0.55;
     root.updateMatrix();
     const add = (
       m: T.InstancedMesh,
@@ -150,7 +172,18 @@ export class BossView {
       a.updateMatrix();
       if (!global) a.matrix.premultiply(root.matrix);
       m.setMatrixAt(k, a.matrix);
-      m.setColorAt(k, this.color.setHex(col));
+      m.setColorAt(
+        k,
+        this.color
+          .setHex(col)
+          .multiplyScalar(
+            m.material === neon
+              ? m === this.rings
+                ? 1.12
+                : 1.95 + 0.18 * b.phase
+              : 1
+          )
+      );
       m.count++;
     };
     const box = this.cubes,
@@ -158,7 +191,7 @@ export class BossView {
       orb = this.balls,
       rod = this.joints,
       ring = this.rings;
-    const plate = [0xb87130, 0x9c5140, 0xc8ceff, 0x355575, 0x43204f][i];
+    const plate = [0xb87130, 0x9c5140, 0xc8ceff, 0x355575, 0x481c37][i];
     const moving = e.body.velocity.length() > 1,
       lean = b.state === 'STAGGERED' ? 0.55 : 0;
     const lift =
@@ -327,6 +360,225 @@ export class BossView {
           0.52
         );
     }
+    // Collar, pistons, heat sinks and detachable hardpoints.
+    const windup = lift * 0.36,
+      hot = b.weak ? 0xffefcc : accent;
+    for (const q of [-1, 1]) {
+      if (!b.broken(0)) {
+        add(
+          rod,
+          silver,
+          q * 0.61,
+          y + 1.47,
+          0.07,
+          0.51,
+          0.22,
+          0.51,
+          0,
+          0,
+          1.57
+        );
+        add(
+          box,
+          plate,
+          q * 0.39,
+          y + 1.9,
+          -0.04,
+          0.4,
+          0.21,
+          1.01,
+          -0.1,
+          0,
+          q * 0.21
+        );
+        add(light, c, q * 0.42, y + 1.99, 0, 0.1, 0.04, 0.81);
+      }
+      if (!b.broken(1))
+        for (let j = 0; j < 3; j++) {
+          add(
+            box,
+            j === 0 ? silver : plate,
+            q * (0.74 + 0.078 * j),
+            y + 0.72 - j * 0.4,
+            1.14,
+            0.74,
+            0.33,
+            0.31,
+            0.2,
+            0,
+            q * 0.29
+          );
+          add(
+            light,
+            hot,
+            q * (0.76 + 0.078 * j),
+            y + 0.63 - j * 0.4,
+            1.315,
+            0.42,
+            0.045,
+            0.035,
+            0,
+            0,
+            q * 0.29
+          );
+        }
+      if (!b.broken(q < 0 ? 3 : 4)) {
+        const x = q * (1.72 + (i === 4 && b.phase === 4 ? 0.5 : 0));
+        add(
+          rod,
+          dark,
+          x + q * 0.62,
+          y + 0.45,
+          0,
+          1.11,
+          0.36,
+          1.11,
+          0,
+          0,
+          1.571
+        );
+        add(
+          rod,
+          silver,
+          x + q * 0.81,
+          y + 0.45,
+          0,
+          0.67,
+          0.11,
+          0.67,
+          0,
+          0,
+          1.571
+        );
+        for (let j = -1; j <= 1; j++) {
+          add(box, dark, x + j * 0.29, y + 1.01, 0, 0.16, 0.12, 1.16, -0.1);
+          add(
+            box,
+            silver,
+            x + j * 0.35,
+            y - 1.34 + 1.65 * lift,
+            1.39 + lift * 1.37,
+            0.29,
+            0.46,
+            0.31
+          );
+        }
+      }
+      if (i === 0 && !b.broken(6))
+        for (let j = 0; j < 4; j++)
+          add(
+            light,
+            0xffbb46,
+            -1.3 + q * 0.91,
+            y - 1.65 + j * 0.83,
+            2.485,
+            0.32,
+            0.16,
+            0.065,
+            0,
+            0,
+            -q * 0.39
+          );
+      if (i === 1 && !b.broken(1)) {
+        const w = 1.1 + b.metals.mass / 150;
+        add(
+          box,
+          q === 1 ? 0xc66336 : 0x8e9791,
+          q * 1.94,
+          y + w,
+          -0.64,
+          1.2,
+          0.67,
+          2.91,
+          0.19,
+          0,
+          q * 0.34
+        );
+        for (const h of [-1, 1])
+          add(
+            rod,
+            dark,
+            q * 2.53,
+            y + w - 0.18,
+            h - 0.67,
+            0.76,
+            0.32,
+            0.76,
+            0,
+            0,
+            1.57
+          );
+      }
+      if (i === 2 && !b.broken(6))
+        for (let j = 0; j < 5; j++) {
+          const a = j * 1.257 + t * q;
+          add(
+            box,
+            silver,
+            Math.sin(a) * 2.84,
+            y + q * 0.98,
+            Math.cos(a) * 2.84,
+            0.29,
+            0.73,
+            0.36,
+            q * 0.47,
+            a
+          );
+        }
+      if (i === 3 && !b.broken(6))
+        for (let j = 0; j < 4; j++)
+          add(
+            ring,
+            0x59ceff,
+            q * 1.65,
+            y + 1.1 + j * 0.34,
+            -0.48,
+            0.57 + windup,
+            0.54,
+            0.57 + windup
+          );
+      if (i === 4 && !b.broken(6))
+        for (let j = 0; j < b.phase + 2; j++) {
+          const a = q * (t * 0.69 + j * 1.13);
+          add(
+            box,
+            plate,
+            3.22 * Math.sin(a),
+            y + 0.36 * j,
+            3.22 * Math.cos(a),
+            0.49,
+            1.1,
+            0.3,
+            0.4,
+            a,
+            0.33 * q
+          );
+          add(
+            light,
+            0xff1355,
+            3.22 * Math.sin(a),
+            y + 0.36 * j + 0.59,
+            3.22 * Math.cos(a),
+            0.36,
+            0.1,
+            0.18,
+            0.4,
+            a
+          );
+        }
+    }
+    for (let j = 0; j < 3; j++)
+      add(
+        ring,
+        hot,
+        0,
+        y + 0.2,
+        1.27 + j * 0.08,
+        0.69 - j * 0.048,
+        0.69 - j * 0.048,
+        0.69 - j * 0.048,
+        1.57
+      );
     const radial = (x: number, z: number, r: number, col: number, h = 0.15) =>
       add(ring, col, x, h, z, r, 0.65, r, 0, 0, 0, true);
     if (death) {
@@ -362,6 +614,29 @@ export class BossView {
       if (a === 'ultimate') {
         radial(b.center.x, b.center.z, b.radius + 1, 0x56ffbd);
         radial(b.center.x, b.center.z, b.radius * t0, 0xffd582);
+        for (let j = 0; j < 4; j++)
+          radial(
+            e.pos.x,
+            e.pos.z,
+            1.5 + ((t * 2 + j) % 4) * (1 + t0),
+            j % 2 ? 0xa440fc : c,
+            1 + j * 0.86
+          );
+        const dist = Math.hypot(e.pos.x, e.pos.z);
+        add(
+          light,
+          c,
+          e.pos.x / 2,
+          2,
+          e.pos.z / 2,
+          0.06 + t0 * 0.2,
+          0.06 + t0 * 0.2,
+          dist,
+          0,
+          Math.atan2(e.pos.x, e.pos.z),
+          0,
+          true
+        );
       }
       for (const m of b.metals.marked) {
         const p = m.body.position;

@@ -179,3 +179,7 @@ world/Worlds, World, WorldView로 배치, 물리와 화면을 분리했다. 진�
 ## 2026-12-13 · Phase 12 TITAN BOSS WAR
 
 boss/Patterns, Boss, MetalControl, BossView에 패턴 표, 전투 AI, 금속 경쟁과 표시를 구현했다. CombatManager, DamageSystem, WaveDirector, SurvivalRun, RunView와 Setup에서 중복 피해와 보상, 도전 기록 분리, 미생성 지원 취소, 엔딩을 처리한다. 발전기 파괴와 필살기 순서를 수정했다. 기존 가속 테스트의 ‘사망 후 추가 지원군 대기’ 가정을 새 처치 규칙에 맞춰 바꾸고, 남은 적과 보상·재시작을 확인했다. [검증 범위 및 성능](PHASE_12_TEST_REPORT.md)을 참조한다.
+
+## 2026-12-13 · Phase 13 VISUAL OVERDRIVE
+
+12단계 화면과 성능을 먼저 기록했다. visual 아래 Foundry, Actors, Pipeline, Flux, Impact, Options, Trials와 기존 전투 화면을 연결했다. 오디오 그룹 전환과 동적 음악, 도입 중 전투 동결과 건너뛰기를 적용했다. 이전 테스트 목록 개수 기대값은 15개 늘렸다. [실측 및 한계](PHASE_13_TEST_REPORT.md)를 기록한다.

@@ -28,7 +28,7 @@ export class EffectsManager {
   links;
   points;
   outlines;
-  coords = new Float32Array(6 * 80);
+  coords = new Float32Array(6 * 768);
   dots = new Float32Array(3 * 240);
   sparks = Array.from({ length: 90 }, () => ({
     x: 0,
@@ -203,7 +203,7 @@ export class EffectsManager {
     }
     this.outlines.forEach((b, i) => {
       const item = m.held[i];
-      b.visible = !!item && !m.shield?.engaged;
+      b.visible = !!item && !m.shield?.engaged && m.pullMode === 1;
       if (item) {
         b.box.setFromObject(item.model!);
         (b.material as T.LineBasicMaterial).color.setHex(
@@ -219,14 +219,39 @@ export class EffectsManager {
         !m.shield?.engaged &&
         d < this.dots.length
       ) {
-        this.coords.set([origin.x, origin.y + 0.7, origin.z, v.x, v.y, v.z], n);
-        n += 6;
-        const k = (time * 1.6 + item.id * 0.13) % 1;
+        if (item.snagTime > 0 || m.blocked(item, p, a)) continue;
+        const height = m.pullMode === 1 ? 0.12 : m.pullMode === 2 ? 1.15 : 0.62;
+        for (let j = 0; j < (item.mass >= 20 ? 3 : 1); j++) {
+          for (let h = 0; h < 10; h++)
+            for (let o = 0; o < 2; o++) {
+              const k = (h + o) / 10,
+                q = Math.sin(Math.PI * k);
+              this.coords[n++] =
+                origin.x +
+                (v.x - origin.x) * k +
+                q * (j * 0.066 + Math.cos(time * 3 + item.id) * height * 0.38);
+              this.coords[n++] =
+                origin.y +
+                0.7 +
+                (v.y - origin.y - 0.7) * k +
+                q * (height + j * 0.042);
+              this.coords[n++] = origin.z + (v.z - origin.z) * k;
+            }
+        }
+        this.links.material.color.setHex(
+          [0x24f2ef, 0x4fa4ff, 0xa981ff][m.pullMode]
+        );
+        const k = (time * (item.mass >= 20 ? 0.88 : 1.72) + item.id * 0.13) % 1;
         this.colors.set([0.2 * m.mods.force, 1, 0.78], d);
         this.dots.set(
           [
-            v.x + (origin.x - v.x) * k,
-            v.y + (origin.y + 0.7 - v.y) * k,
+            v.x +
+              (origin.x - v.x) * k +
+              Math.sin(k * Math.PI) *
+                Math.cos(time * 3 + item.id) *
+                height *
+                0.38,
+            v.y + (origin.y + 0.7 - v.y) * k + Math.sin(k * Math.PI) * height,
             v.z + (origin.z - v.z) * k,
           ],
           d

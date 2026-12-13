@@ -124,7 +124,9 @@ export class SurvivalRun {
       this.settings
     );
     if (settings.test) {
-      this.growth.preset(settings.test);
+      this.growth.preset(
+        [82, 83, 90].includes(settings.test) ? 53 : settings.test
+      );
       if (settings.build === -1) {
         const preset = [
           'force',
@@ -489,6 +491,10 @@ export class SurvivalRun {
   }
   step(input: Command) {
     if (this.paused || this.over || this.selecting) return;
+    if (this.chief?.intro && this.chief.e.alive) {
+      this.chief.tick(config.step);
+      return;
+    }
     if (this.settings.practice) {
       this.phase = 'WAVE_ACTIVE';
       this.session.player.hp = this.session.field.mods.hp;

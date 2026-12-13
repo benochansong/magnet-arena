@@ -62,7 +62,9 @@ export function setup(
     : Number.isInteger(index) && scenarios[index]
       ? index + 34
       : undefined;
-  const bossMenu = challenge || (!!test && test >= 65 && test !== 75);
+  const bossMenu =
+    challenge ||
+    (!!test && ((test >= 65 && test <= 76 && test !== 75) || test === 87));
   const records = new Records(),
     menu = new AudioManager();
   menu.volume = records.prefs.volume / 100;
@@ -104,7 +106,11 @@ ${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><
        ? '<p><label>시작 웨이브 <input id="jump" type="number" min="1" max="' +
          (campaign ? 25 : 999) +
          '" value="' +
-         starts[index] +
+         (test === 79 &&
+         /^[1-5]$/.test(new URLSearchParams(location.search).get('world') ?? '')
+           ? 1 +
+             5 * (Number(new URLSearchParams(location.search).get('world')) - 1)
+           : starts[index]) +
          '"></label>' +
          (test === 37
            ? '<select id="mission-pick">' +
@@ -193,6 +199,7 @@ ${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><
         level,
         test: challenge ? 65 + idx : test,
         challenge: true,
+        cinematic: challenge,
         start: 5 * (idx + 1),
         build,
         bossPhase,
@@ -214,6 +221,16 @@ ${challenge ? '' : '<label>페이즈 <select id="phase-pick"><option>1</option><
       ? undefined
       : Number(el<HTMLSelectElement>('world-select').value) ||
         1 + Math.floor(Math.random() * 5);
-    start(undefined, { mode, level, test, start: n, mission, arena, practice });
+    start(undefined, {
+      mode,
+      level,
+      test,
+      start: n,
+      mission,
+      arena,
+      practice:
+        practice || (!!test && [77, 78, 79, 80, 83, 85, 89].includes(test)),
+      bossPhase: test === 88 ? 4 : test === 90 ? 3 : 1,
+    });
   };
 }

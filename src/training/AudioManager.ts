@@ -1,3 +1,15 @@
+import { weight } from './visual/Impact.ts';
+export const groups = [
+  'music',
+  'ambience',
+  'player',
+  'enemy',
+  'impact',
+  'environment',
+  'boss',
+  'ui',
+] as const;
+export type Channel = (typeof groups)[number];
 import type { Cue } from './CollisionSystem.ts';
 import type { ShieldManager } from './shield/ShieldManager.ts';
 import { limits } from './destruction/DestructionConfig.ts';
@@ -89,6 +101,56 @@ const tones: Partial<Record<Cue['type'], number>> = {
   warning: 435,
 };
 export class AudioManager {
+  buses = new Map<Channel, GainNode>();
+  levels: Record<Channel, number> = {
+    music: 0.72,
+    ambience: 0.6,
+    player: 1,
+    enemy: 0.9,
+    impact: 0.9,
+    environment: 0.85,
+    boss: 1,
+    ui: 0.85,
+  };
+  stage = 0;
+  mode = 0;
+  noise?: AudioBuffer;
+  cycle = 0;
+  mix() {
+    if (!this.ctx) return;
+    for (const [key, b] of this.buses)
+      b.gain.setTargetAtTime(this.levels[key], this.ctx.currentTime, 0.035);
+  }
+  clear(key: Channel) {
+    if (!this.ctx) return;
+    const old = this.buses.get(key)!;
+    old.gain.cancelScheduledValues(this.ctx.currentTime);
+    old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.014);
+    setTimeout(() => old.disconnect(), 95);
+    const bus = this.ctx.createGain();
+    bus.gain.value = this.levels[key];
+    bus.connect(this.master!);
+    this.buses.set(key, bus);
+  }
+  scene(n: number) {
+    this.stage = n;
+    this.beat = 0;
+    this.bar = 0;
+    this.lastPlayed.clear();
+    for (const src of this.transients) {
+      src.stop();
+      src.onended?.call(src, new Event('ended'));
+    }
+    for (const key of groups) this.clear(key);
+    if (this.ctx)
+      for (const gain of [this.hum!, this.wind!, this.ringGain!]) {
+        gain.disconnect();
+        gain.gain.cancelScheduledValues(this.ctx.currentTime);
+        gain.gain.value = 0;
+        gain.connect(this.buses.get('player')!);
+      }
+  }
+  transients = new Set<AudioScheduledSourceNode>();
   voices = 0;
   gainScale = 1;
   ring?: OscillatorNode;
@@ -106,37 +168,59 @@ export class AudioManager {
   beat = 0;
   bar = 0;
   theme = 'MENU';
-  note(hz: number, duration: number, volume: number, delay = 0) {
+  note(
+    hz: number,
+    duration: number,
+    volume: number,
+    delay = 0,
+    bus: Channel = 'ui',
+    pan = 0
+  ) {
     const c = this.ctx;
-    if (!c || c.state !== 'running' || this.muted || this.voices >= 18) return;
+    if (
+      !c ||
+      c.state !== 'running' ||
+      this.muted ||
+      this.voices >= (bus === 'boss' ? 24 : 16)
+    )
+      return;
     this.voices++;
     const osc = c.createOscillator(),
       gain = c.createGain(),
       t = c.currentTime + delay;
-    osc.type = 'triangle';
+    osc.type = bus === 'music' && hz < 100 ? 'sine' : 'triangle';
     osc.frequency.value = hz;
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.exponentialRampToValueAtTime(volume, t + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    osc.connect(gain).connect(this.master!);
+    const stereo = c.createStereoPanner();
+    stereo.pan.value = pan;
+    osc.connect(gain).connect(stereo).connect(this.buses.get(bus)!);
     osc.start(t);
     osc.stop(t + duration + 0.01);
+    this.transients.add(osc);
     osc.onended = () => {
+      osc.onended = null;
+      this.transients.delete(osc);
       osc.disconnect();
       gain.disconnect();
+      stereo.disconnect();
       this.voices--;
     };
   }
-  ambience(i: number) {
+  ambience(i: number, pan = 0) {
     const hz = [55, 73, 220, 98, 46][i];
-    this.note(hz, 1.95, 0.035);
-    this.note(hz * 2, 0.7, 0.023, 0.38);
-    if (i === 0 || i === 1)
-      for (let j = 0; j < 3; j++)
-        this.note(135 + i * 78, 0.09, 0.025, 0.26 * j);
-    if (i === 2) this.note(660, 0.38, 0.018, 0.89);
-    if (i === 3) this.note(99, 0.9, 0.025, 0.11);
-    if (i === 4) this.note(69, 1.6, 0.025, 0.7);
+    this.note(hz, 1.95, 0.04, 0, 'ambience', pan);
+    this.note(hz * 2.01, 0.78, 0.023, 0.38, 'ambience', -pan);
+    for (let j = 0; j < 3; j++)
+      this.note(
+        hz * [2.48, 1.31, 3, 4.86, 1.5][i],
+        i === 2 ? 0.61 : 0.094,
+        0.028,
+        0.22 * j,
+        'ambience',
+        pan
+      );
   }
   signal(name: string) {
     const pitches: Record<string, number[]> = {
@@ -184,18 +268,38 @@ export class AudioManager {
       VICTORY: [147, 0.37, 2],
       GAME_OVER: [65, 0.67, 1],
     };
-    const [root, period, layers] = styles[theme];
+    if (theme !== this.theme) {
+      this.clear('music');
+      this.bar = 0;
+    }
+    const [base, rate, layers] = styles[theme] ?? styles.PREPARATION;
+    const root = base * [1, 0.89, 1.34, 1.12, 0.75][this.stage],
+      period = rate * [1, 1.08, 0.94, 0.85, 0.97][this.stage];
     this.theme = theme;
     this.beat = c.currentTime + period;
-    const i = this.bar++ % 8;
-    this.note(
-      root * [1, 1, 1.5, 1, 1.19, 1, 1.5, 1.78][i],
-      period * 1.6,
-      0.055
-    );
-    if (layers >= 2 && i % 2 === 0) this.note(root * 0.5, 0.18, 0.12);
-    if (layers >= 3) this.note(root * (i % 3 ? 3 : 4), 0.09, 0.024, 0.07);
-    if (layers >= 4 && i % 4 === 3) this.note(root * 2.12, 0.33, 0.065);
+    const i = this.bar++ % 16;
+    const seq = [
+      [0, 0, 7, 0, 3, 0, 7, 10],
+      [0, 0, 1, 0, 0, 6, 5, 1],
+      [0, 7, 12, 14, 3, 10, 7, 14],
+      [0, 12, 7, 0, 5, 12, 3, 10],
+      [0, 3, 0, 7, 0, 8, 7, 3],
+    ][this.stage];
+    const note = root * 2 ** (seq[i % 8] / 12);
+    this.note(note, period * 1.8, 0.069, 0, 'music');
+    if (i % 4 === 0)
+      this.note(root * (i === 8 ? 3 : 2), period * 4, 0.032, 0, 'music', 0.32);
+    if (layers >= 2 && i % 2 === 0) this.note(52, 0.16, 0.16, 0, 'music');
+    if (layers >= 3)
+      this.note(note * 3, 0.086, 0.038, 0.045, 'music', i % 2 ? -0.38 : 0.38);
+    if (layers === 4 || theme === 'VICTORY')
+      this.note(
+        note * (i % 3 ? 4 : 6),
+        period * 1.35,
+        0.045,
+        period * 0.5,
+        'music'
+      );
   }
   async unlock() {
     if (!this.ctx) {
@@ -205,30 +309,39 @@ export class AudioManager {
       limiter.threshold.value = -10;
       limiter.ratio.value = 6;
       this.master.connect(limiter).connect(this.ctx.destination);
-      const ambient = this.ctx.createOscillator(),
-        gain = this.ctx.createGain();
-      gain.gain.value = 0.025;
-      ambient.frequency.value = 48;
-      ambient.connect(gain).connect(this.master);
-      ambient.start();
+      for (const key of groups) {
+        const bus = this.ctx.createGain();
+        bus.connect(this.master);
+        this.buses.set(key, bus);
+      }
+      this.mix();
+      this.noise = this.ctx.createBuffer(
+        1,
+        Math.ceil(this.ctx.sampleRate * 0.4),
+        this.ctx.sampleRate
+      );
+      const samples = this.noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++)
+        samples[i] = Math.random() * 2 - 1;
+
       this.field = this.ctx.createOscillator();
       this.field.type = 'triangle';
       this.field.frequency.value = 110;
       this.hum = this.ctx.createGain();
       this.hum.gain.value = 0;
-      this.field.connect(this.hum).connect(this.master);
+      this.field.connect(this.hum).connect(this.buses.get('player')!);
       this.field.start();
       this.wind = this.ctx.createGain();
       this.wind.gain.value = 0;
       this.air = this.ctx.createOscillator();
       this.air.type = 'triangle';
-      this.air.connect(this.wind).connect(this.master);
+      this.air.connect(this.wind).connect(this.buses.get('player')!);
       this.air.start();
       this.ring = this.ctx.createOscillator();
       this.ring.type = 'triangle';
       this.ringGain = this.ctx.createGain();
       this.ringGain.gain.value = 0;
-      this.ring.connect(this.ringGain).connect(this.master);
+      this.ring.connect(this.ringGain).connect(this.buses.get('player')!);
       this.ring.start();
     }
     await this.ctx.resume();
@@ -260,6 +373,8 @@ export class AudioManager {
     );
     this.air!.frequency.setTargetAtTime(65 + speed * 6, t, 0.06);
     this.master!.gain.setTargetAtTime(this.muted ? 0 : this.volume, t, 0.03);
+    const field = shield?.session.field;
+    if (field) this.mode = field.attack;
     const burst = shield?.session.burst;
     const spin = burst?.vortex;
     const level = burst?.charging ? burst.level : 0;
@@ -280,13 +395,22 @@ export class AudioManager {
         ? 190 + Math.sin(t * 16) * 60
         : level
           ? 150 + level * 470
-          : 110 + charge * 150,
+          : (field?.chargingHeavy
+              ? 72
+              : [110, 245, 151][field?.pullMode ?? 0]) +
+            charge * 150,
       t,
       0.07
     );
   }
   play(e: Cue, listener?: { x: number; z: number }) {
-    if (this.ctx?.state !== 'running' || this.voices >= 18) return;
+    const alarm = ['warning', 'charge', 'overheat', 'perfect'].includes(e.type);
+    if (
+      this.ctx?.state !== 'running' ||
+      this.muted ||
+      this.voices >= (alarm ? 24 : 18)
+    )
+      return;
     const c = this.ctx,
       t = c.currentTime;
     if (e.type === 'impact' && t - this.last < 0.08) return;
@@ -301,7 +425,13 @@ export class AudioManager {
       g = c.createGain(),
       heavy = (e.mass ?? 1) > 24;
     this.lastPlayed.set(key, t);
+    const w = weight(e);
     const pitch =
+      (e.type === 'impact'
+        ? [1190, 483, 184, 83][w]
+        : e.type === 'shot'
+          ? [527, 823, 267, 101, 198][this.mode]
+          : undefined) ??
       industrial[key] ??
       tones[e.type] ??
       (e.type === 'overheat'
@@ -339,7 +469,10 @@ export class AudioManager {
         : key === 'grind' || key === 'arc'
           ? 'sawtooth'
           : 'triangle';
-    o.frequency.setValueAtTime(pitch, t);
+    o.frequency.setValueAtTime(
+      pitch * (1 + 0.039 * Math.sin(++this.cycle * 4.4)),
+      t
+    );
     o.frequency.exponentialRampToValueAtTime(
       pitch *
         (key === 'collapseWarning' ||
@@ -363,19 +496,83 @@ export class AudioManager {
             0.25,
             (0.055 + Math.sqrt(e.mass ?? 1) * 0.014) * (e.strength ?? 1)
           )
-        : blast
-          ? 0.22 * this.gainScale
-          : tones[e.type]
-            ? 0.1
-            : 0.18) /
+        : e.type === 'impact'
+          ? 0.055 + 0.039 * w
+          : blast
+            ? 0.22 * this.gainScale
+            : tones[e.type]
+              ? 0.1
+              : 0.18) /
         (1 + Math.hypot(dx, dz) * 0.09),
       t
     );
     g.gain.exponentialRampToValueAtTime(0.001, t + duration);
-    o.connect(g).connect(pan).connect(this.master!);
+    const bus: Channel = e.boss
+      ? 'boss'
+      : e.type === 'structure'
+        ? 'environment'
+        : [
+              'spawn',
+              'charge',
+              'rush',
+              'bolt',
+              'stomp',
+              'slam',
+              'drone',
+              'scout',
+            ].includes(e.type)
+          ? 'enemy'
+          : ['impact', 'hit', 'critical', 'destroy', 'break'].includes(e.type)
+            ? 'impact'
+            : 'player';
+    o.connect(g).connect(pan).connect(this.buses.get(bus)!);
+    if (
+      (bus === 'impact' ||
+        bus === 'environment' ||
+        blast ||
+        e.type === 'titan' ||
+        e.type === 'perfect') &&
+      this.voices < 17
+    ) {
+      const src = c.createBufferSource(),
+        filter = c.createBiquadFilter(),
+        amp = c.createGain();
+      src.buffer = this.noise!;
+      filter.type = 'bandpass';
+      filter.frequency.value = [5900, 3400, 1850, 860][w];
+      amp.gain.setValueAtTime(0.19 + w * 0.042, t);
+      amp.gain.exponentialRampToValueAtTime(
+        0.0001,
+        t + Math.min(0.38, duration)
+      );
+      src.connect(filter).connect(amp).connect(g);
+      this.voices++;
+      this.transients.add(src);
+      src.onended = () => {
+        src.onended = null;
+        this.transients.delete(src);
+        this.voices--;
+        src.disconnect();
+        filter.disconnect();
+        amp.disconnect();
+      };
+      src.start(t);
+      src.stop(t + duration);
+      this.note(
+        blast ? 46 : [1250, 572, 115, 62][w],
+        0.12 + w * 0.12,
+        (0.03 + w * 0.027) / (1 + Math.hypot(dx, dz) * 0.102),
+        0.018,
+        bus,
+        pan.pan.value
+      );
+    }
     o.start();
     o.stop(t + duration);
+    this.transients.add(o);
     o.onended = () => {
+      o.onended = null;
+      this.transients.delete(o);
       this.voices--;
       o.disconnect();
       g.disconnect();

@@ -159,6 +159,7 @@ function robot(e: Enemy) {
   arrow.className = 'offscreen';
   arrow.textContent = '▲';
   el('battle-world').append(arrow);
+  model.traverse((o) => o.layers.set(1));
   return { model, armor, lamp, warning, label, arrow, arms };
 }
 export class CombatView {
@@ -168,6 +169,7 @@ export class CombatView {
   version = 0;
   focus?: Enemy;
   flash = true;
+  numbers = true;
   rankUntil = 0;
   lastArc = -1;
   popups: { node: HTMLElement; place: T.Vector3; until: number }[] = [];
@@ -230,6 +232,7 @@ export class CombatView {
       this.bots.push(b);
     }
   }
+  pickSphere = new T.Sphere();
   pick(c: CombatManager) {
     this.syncBots(c);
     this.focus = undefined;
@@ -238,6 +241,15 @@ export class CombatView {
     for (const e of c.enemies) {
       if (!e.alive) continue;
       const bot = this.bots[e.id];
+      if (
+        !ray.ray.intersectsSphere(
+          this.pickSphere.set(
+            bot.model.position,
+            e.ai ? 6 : 2.6 * e.spec.radius
+          )
+        )
+      )
+        continue;
       const hit = ray.intersectObjects(
         bot.model.children.filter((part) => part.visible),
         true
@@ -258,11 +270,14 @@ export class CombatView {
     if (
       (!e.label && !e.amount) ||
       e.type === 'wound' ||
-      this.popups.length >= 18
+      this.popups.length >= 10 ||
+      (e.amount && !this.numbers)
     )
       return;
     const node = document.createElement('strong');
-    node.className = 'battle-pop';
+    node.className =
+      'battle-pop' +
+      (e.type === 'critical' || e.type === 'break' ? ' crit' : '');
     node.textContent = [e.label, e.amount ? '-' + e.amount : ''].join(' ');
     el('battle-world').append(node);
     this.popups.push({
@@ -388,6 +403,7 @@ export class CombatView {
       }
       if (e.traits.includes('OVERCHARGED') && b.warning.visible)
         b.lamp.color.multiplyScalar(2 + Math.sin(t * 18));
+      if (e.ai) continue;
       const detail =
         e.traits.length > 0 ||
         this.focus === e ||

@@ -8,6 +8,9 @@ export class CameraController {
   plane = new Plane(new Vector3(0, 1, 0), 0);
   point = new Vector3(0, 0, -7);
   shake = 0;
+  strikeX = 0;
+  strikeZ = 0;
+  emphasis = 0;
   update(
     x: number,
     z: number,
@@ -24,7 +27,10 @@ export class CameraController {
           : 50
       : 50;
     this.camera.fov +=
-      (fov + (this.wide && this.zoom ? 3 : 0) - this.camera.fov) *
+      (fov +
+        (this.zoom ? this.emphasis : 0) +
+        (this.wide && this.zoom ? 3 : 0) -
+        this.camera.fov) *
       (1 - Math.exp(-7 * dt));
     this.camera.updateProjectionMatrix();
     this.focus.lerp(
@@ -38,7 +44,13 @@ export class CameraController {
     this.shake = Math.max(0, this.shake - dt * 1.5);
     this.camera.position
       .copy(this.focus)
-      .add(new Vector3(this.shake * Math.sin(this.shake * 90), 21, 15));
+      .add(
+        new Vector3(
+          this.shake * Math.sin(this.shake * 90) + this.strikeX * this.shake,
+          21,
+          15 + this.strikeZ * this.shake
+        )
+      );
     this.camera.lookAt(this.focus);
     this.camera.updateMatrixWorld();
   }

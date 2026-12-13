@@ -1,3 +1,6 @@
+import { Pipeline } from './visual/Pipeline.ts';
+import { Actors } from './visual/Actors.ts';
+import { stock, contact, bevel } from './visual/Foundry.ts';
 import * as T from 'three';
 import {
   config,
@@ -17,7 +20,7 @@ const dark = 0x243639,
   glow = 0x61ffcf,
   white = 0xdce7de;
 const geometries = {
-  box: new T.BoxGeometry(),
+  box: bevel,
   cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 12),
   sphere: new T.SphereGeometry(0.5, 16, 12),
 };
@@ -28,109 +31,35 @@ function part(parent: T.Object3D, s: Piece) {
     mat =
       s.color === glow || s.color === 0xffa143
         ? new T.MeshBasicMaterial({ color: s.color })
-        : new T.MeshStandardMaterial({
-            color: s.color,
-            roughness: 0.58,
-            metalness: 0.32,
-          });
+        : stock(s.color);
     mats.set(s.color, mat);
   }
   const mesh = new T.Mesh(geometries[s.shape], mat);
   mesh.scale.set(...s.size);
   mesh.position.set(...s.at);
+  mesh.castShadow = s.size[1] > 1.3;
+  mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
 }
-function deck() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 2048;
-  const g = canvas.getContext('2d')!,
-    n = 2048,
-    cell = 128;
-  g.fillStyle = '#323e41';
-  g.fillRect(0, 0, n, n);
-  for (let j = 0; j < 16; j++)
-    for (let i = 0; i < 16; i++) {
-      const x = i * cell,
-        y = j * cell,
-        k = (i * 31 + j * 19) % 11;
-      g.fillStyle = 'rgb(' + (52 + k) + ',' + (63 + k) + ',' + (66 + k) + ')';
-      g.fillRect(x + 2, y + 2, cell - 4, cell - 4);
-      g.strokeStyle = '#536063';
-      g.strokeRect(x + 3, y + 3, cell - 6, cell - 6);
-      g.fillStyle = '#303a3b';
-      for (const dx of [9, cell - 9])
-        for (const dy of [9, cell - 9]) g.fillRect(x + dx, y + dy, 3, 3);
-    }
-  g.strokeStyle = '#aa874e';
-  g.lineWidth = 4;
-  g.strokeRect(55, 55, n - 110, n - 110);
-  g.strokeStyle = '#688380';
-  g.setLineDash([21, 15]);
-  g.strokeRect(563, 484, 922, 1090);
-  g.setLineDash([]);
-  g.textAlign = 'center';
-  g.fillStyle = '#99a9a2';
-  g.font = 'bold 47px monospace';
-  g.fillText('F O U N D R Y   /   0 1', 1024, 1450);
-  g.font = 'bold 22px monospace';
-  g.fillText('MAGNETIC TEST RANGE', 1024, 1490);
-  for (let j = 0; j < 4; j++) {
-    g.save();
-    g.translate(1024, 1024);
-    g.rotate((j * Math.PI) / 2);
-    g.fillStyle = '#bc8b48';
-    for (let i = -900; i < 900; i += 60) {
-      g.beginPath();
-      g.moveTo(i, -940);
-      g.lineTo(i + 26, -940);
-      g.lineTo(i + 46, -918);
-      g.lineTo(i + 20, -918);
-      g.fill();
-    }
-    g.restore();
-  }
-  const zones: [string, number, number][] = [
-    ['LIGHT / 01', -18, -12],
-    ['MEDIUM / 02', -18, 12],
-    ['HEAVY / 03', 12, 24],
-    ['OVERSIZE / 04', 22, -18],
-    ['CHAIN TEST', 17, 5],
-  ];
-  for (const [name, x, z] of zones) {
-    const u = (x / 60 + 0.5) * n,
-      v = (z / 60 + 0.5) * n;
-    g.strokeStyle = '#79958e';
-    g.lineWidth = 3;
-    g.strokeRect(u - 165, v - 95, 330, 190);
-    g.font = 'bold 24px monospace';
-    g.fillStyle = '#b2b9a5';
-    g.fillText(name, u, v + 84);
-  }
-  const tex = new T.CanvasTexture(canvas);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
 export class SceneManager {
+  pipeline: Pipeline;
+  actors: Actors;
   scene = new T.Scene();
   camera = new CameraController();
   renderer: T.WebGLRenderer;
   objects = new T.Group();
-  operator = new T.Group();
-  upper = new T.Group();
-  lower = new T.Group();
-  arms: T.Group[] = [];
   fixtures: T.Group[] = [];
   targets: T.Group[] = [];
-  legs: T.Mesh[] = [];
+
   batches: { mesh: T.InstancedMesh; parts: T.Mesh[] }[] = [];
   shadows?: T.InstancedMesh;
   shadowGeometry = new T.CircleGeometry(1, 18);
   shadowMaterial = new T.MeshBasicMaterial({
     color: 0x111c22,
     transparent: true,
-    opacity: 0.3,
+    opacity: 0.72,
+    map: contact(),
     depthWrite: false,
   });
   shadowTransform = new T.Object3D();
@@ -144,9 +73,9 @@ export class SceneManager {
       ratio = this.renderer.getPixelRatio();
     const next =
       fps < 40
-        ? Math.max(0.65, ratio - 0.15)
+        ? Math.max(Math.min(this.pipeline.cap, 0.65), ratio - 0.15)
         : fps > 58
-          ? Math.min(devicePixelRatio, 1.5, ratio + 0.05)
+          ? Math.min(this.pipeline.cap, ratio + 0.05)
           : ratio;
     if (next !== ratio) this.renderer.setPixelRatio(next);
     this.sampleTime = 0;
@@ -161,16 +90,9 @@ export class SceneManager {
     this.renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
     this.scene.background = new T.Color(0x121d21);
     this.scene.fog = new T.FogExp2(0x182b2e, 0.013);
-    this.scene.add(new T.HemisphereLight(0xe5fff6, 0x55616a, 2.1));
-    const light = new T.DirectionalLight(0xffe2bb, 2.7);
-    light.position.set(-12, 22, -8);
-    this.scene.add(light);
-    const floor = new T.Mesh(
-      new T.PlaneGeometry(config.halfSize * 2, config.halfSize * 2),
-      new T.MeshStandardMaterial({ map: deck(), roughness: 0.87 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    this.scene.add(floor, this.objects, this.operator);
+    this.pipeline = new Pipeline(this);
+    this.actors = new Actors(this.scene);
+    this.scene.add(this.objects);
     const env = new T.Group();
     this.scene.add(env);
     for (let i = 0; i < 4; i++) {
@@ -238,25 +160,6 @@ export class SceneManager {
       this.scene.add(b);
     }
     env.removeFromParent();
-    this.operator.add(this.upper, this.lower);
-    const op = this.upper;
-    part(op, box(0.69, 0.69, 0.46, white, 0, 1.11));
-    part(op, box(0.48, 0.43, 0.45, dark, 0, 1.66));
-    part(op, box(0.41, 0.1, 0.05, glow, 0, 1.7, 0.23));
-    part(op, cylinder(0.45, 0.6, iron, 0, 1.18, -0.32));
-    part(op, box(0.29, 0.38, 0.06, glow, 0, 1.21, -0.55));
-    for (const s of [-1, 1]) {
-      this.legs.push(
-        part(this.lower, box(0.26, 0.65, 0.34, dark, s * 0.2, 0.42))
-      );
-      const arm = new T.Group();
-      arm.position.set(s * 0.49, 1.35, 0);
-      op.add(arm);
-      this.arms.push(arm);
-      part(arm, box(0.29, 0.48, 0.38, steel, 0, -0.15));
-      part(arm, box(0.33, 0.3, 0.45, iron, 0, -0.39, 0.18));
-      part(arm, box(0.23, 0.1, 0.35, glow, 0, -0.24, 0.2));
-    }
     this.resize();
     this.camera.update(0, 3, 1);
   }
@@ -266,6 +169,8 @@ export class SceneManager {
     this.camera.camera.updateProjectionMatrix();
   }
   bind(a: ArenaManager) {
+    this.pipeline.bind(a.zone?.i ?? 0);
+    this.pipeline.intensity = 0;
     for (const b of this.batches) {
       b.mesh.removeFromParent();
       b.mesh.dispose();
@@ -355,6 +260,7 @@ export class SceneManager {
         parts.length + 144
       );
       mesh.count = parts.length;
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       this.scene.add(mesh);
@@ -385,6 +291,9 @@ export class SceneManager {
         b.mesh.setMatrixAt(i, part.matrixWorld);
         const m = a.metals[part.parent!.userData.metalIndex];
         if (!m.durability) tint.setRGB(0.35, 0.26, 0.23);
+        else if (m.slot >= 0 && !m.assembly && !field.shield?.engaged)
+          tint.setRGB(0.66, 2.1, 2.65);
+        else if (m.chargedUntil > time) tint.setRGB(2.9, 1.8, 0.6);
         else if (m.bossOwner) tint.setRGB(2, 0.32, 0.48);
         else if (m.assembly) tint.setRGB(1.3, 1.64, 1.7);
         else if (m.state === 'ORBITING') {
@@ -402,8 +311,6 @@ export class SceneManager {
       b.mesh.instanceMatrix.needsUpdate = true;
     }
     const pos = p.body.position;
-    this.operator.scale.setScalar(p.armorScale);
-    this.operator.position.set(pos.x, pos.y - 0.55, pos.z);
     if (this.shadows) {
       this.shadows.count = a.metals.length + 1;
       const t = this.shadowTransform;
@@ -413,42 +320,11 @@ export class SceneManager {
           v = m ? m.body.position : pos,
           r = m ? Math.min(2, m.body.boundingRadius * 0.7) : 0.66;
         t.position.set(v.x, 0.022, v.z);
-        t.scale.set(r, r * 0.76, 1);
+        t.scale.set(r * 1.55, r * 1.32, 1);
         t.updateMatrix();
         this.shadows.setMatrixAt(i, t.matrix);
       }
       this.shadows.instanceMatrix.needsUpdate = true;
-    }
-    const v = p.body.velocity,
-      running = p.state === 'SPRINT',
-      landing = p.state === 'LANDING';
-    this.upper.rotation.y = Math.atan2(p.facing.x, p.facing.z);
-    this.lower.rotation.y =
-      p.speed > 0.2 ? Math.atan2(v.x, v.z) : this.upper.rotation.y;
-    const lean = p.fast ? 0.32 : running ? 0.15 : 0.045;
-    this.operator.rotation.x = (lean * v.z) / Math.max(1, p.speed);
-    this.operator.rotation.z = (-lean * v.x) / Math.max(1, p.speed);
-    this.upper.position.y = landing
-      ? -0.19
-      : p.state === 'STAGGER'
-        ? -0.12
-        : 0.022 * Math.sin(time * 4);
-    const stride = p.grounded
-      ? Math.min(0.58, p.speed * 0.065) * Math.sin(time * (running ? 18 : 12))
-      : 0.53;
-    const reach = field.chargingHeavy
-      ? 0.68
-      : field.pulling || field.cooldown > 0.18
-        ? 1.2
-        : p.fast
-          ? 0.55
-          : 0;
-    for (let i = 0; i < 2; i++) {
-      const swing = i ? stride : -stride;
-      this.legs[i].rotation.x = swing + (landing ? 0.4 : 0);
-      this.arms[i].rotation.x = reach ? -reach : swing * 0.64;
-      this.arms[i].rotation.z = (i ? 1 : -1) * (p.grounded ? 0.06 : 0.52);
-      this.arms[i].children[2].scale.y = running || p.fast ? 0.2 : 0.1;
     }
   }
 }

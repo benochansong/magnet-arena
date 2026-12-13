@@ -39,6 +39,7 @@ export class WorldView {
   last = -1;
   constructor(scene: T.Scene) {
     this.scene = scene;
+    this.beams.castShadow = this.beams.receiveShadow = true;
     for (const m of [this.beams, this.glow, this.rings, this.pads]) {
       m.frustumCulled = false;
       scene.add(m);
@@ -178,6 +179,25 @@ export class WorldView {
           this.put(b, x * 27, 0.25, z * 27, 3, 0.55, 0.48, tones[i], a);
       }
     }
+    for (const q of [-1, 1])
+      for (const sign of [-1, 1]) {
+        const x = sign * 9,
+          z = q * 8;
+        for (let j = -2; j <= 2; j++) {
+          this.put(
+            b,
+            x + j * 0.43,
+            0.055,
+            z,
+            0.31,
+            0.035,
+            1.82,
+            tones[i],
+            0.33 * q
+          );
+          this.put(g, x + j * 0.43, 0.08, z, 0.16, 0.026, 0.43, c, 0.33 * q);
+        }
+      }
     this.staticCounts = [b.count, g.count, r.count];
   }
   draw(run: SurvivalRun, audio: AudioManager) {
@@ -209,7 +229,16 @@ export class WorldView {
     }
     if (run.active && t > w.ambient && !run.paused) {
       w.ambient = t + 2.5;
-      audio.ambience(i);
+      audio.ambience(
+        i,
+        Math.max(
+          -1,
+          Math.min(
+            1,
+            ((w.zones[0]?.center.x ?? 0) - s.player.body.position.x) / 16
+          )
+        )
+      );
     }
     for (const z of w.zones) {
       if (z.state === 'DISABLED') continue;
@@ -294,6 +323,36 @@ export class WorldView {
             0.07,
             0x90efff
           );
+      }
+    }
+    if (i === 2 || i === 3 || i === 4) {
+      const dormant = i === 4 && run.chief?.e.alive === false;
+      for (let j = 0; j < 3; j++) {
+        const rad = i === 4 ? 3.56 + j * 0.28 : 11 + j * 0.23;
+        this.put(
+          r,
+          0,
+          0.169 + 0.025 * j,
+          0,
+          rad,
+          1,
+          rad,
+          dormant ? 0x313642 : j === 1 ? c : tones[i]
+        );
+        for (let k = 0; k < 12; k++) {
+          const a = k * 0.5236 + t * (j === 1 ? -0.56 : 0.29);
+          this.put(
+            g,
+            Math.sin(a) * rad,
+            0.22,
+            Math.cos(a) * rad,
+            0.56,
+            0.055,
+            0.13,
+            dormant ? 0x233044 : c,
+            a
+          );
+        }
       }
     }
     if (w.wall && w.wall.position.y > 0) this.put(b, 0, 1.5, -9, 7, 3, 0.65, c);

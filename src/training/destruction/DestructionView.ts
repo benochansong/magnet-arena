@@ -1,3 +1,4 @@
+import { bevel, alloy } from '../visual/Foundry.ts';
 import * as T from 'three';
 import { RaycastResult, Vec3 } from 'cannon-es';
 import type { SceneManager } from '../SceneManager.ts';
@@ -13,14 +14,14 @@ export class DestructionView {
   env?: DestructionManager;
   focus?: Part;
   box = new T.InstancedMesh(
-    new T.BoxGeometry(),
-    new T.MeshStandardMaterial({ metalness: 0.4, roughness: 0.52 }),
-    limits.pool * 9
+    bevel,
+    alloy(0xffffff, 0.64, 0.52),
+    limits.pool * 15
   );
   drum = new T.InstancedMesh(
     new T.CylinderGeometry(0.5, 0.5, 1, 16),
     this.box.material,
-    limits.pool * 3
+    limits.pool * 8
   );
   zones = new T.InstancedMesh(
     new T.BoxGeometry(),
@@ -51,6 +52,11 @@ export class DestructionView {
   color = new T.Color();
   last = 0;
   constructor(scene: T.Scene) {
+    this.box.castShadow =
+      this.drum.castShadow =
+      this.box.receiveShadow =
+      this.drum.receiveShadow =
+        true;
     for (const m of [
       this.box,
       this.drum,
@@ -185,6 +191,7 @@ export class DestructionView {
       color: number,
       angle = 0
     ) => {
+      if (mesh.count >= mesh.instanceMatrix.count) return;
       const a = this.dummy;
       a.position.set(x, y, z);
       a.scale.set(w, h, d);
@@ -262,6 +269,48 @@ export class DestructionView {
           angle
         );
         if (!near) continue;
+        const area = s.arena.zone?.i ?? 0;
+        if (circle && h > 0.5) {
+          for (let j = 0; j < 4; j++)
+            put(
+              mesh,
+              x,
+              y + h * (j * 0.24 - 0.39),
+              z,
+              w + 0.07,
+              0.055,
+              d + 0.07,
+              j % 2 ? 0x223140 : area === 3 ? 0xffb336 : 0x9daab3,
+              angle
+            );
+          put(mesh, x, y + h * 0.5, z, w * 0.77, 0.07, d * 0.77, 0x1b2934);
+          put(mesh, x, y + h * 0.53, z, w * 0.42, 0.1, d * 0.42, light);
+        } else if (w > 1 && d > 0.65) {
+          for (let j = -2; j <= 2; j++)
+            put(
+              mesh,
+              x + w * j * 0.152,
+              y + h * 0.5 + 0.04,
+              z,
+              0.073,
+              0.082,
+              d * 0.72,
+              j === -2 ? light : 0x192331
+            );
+          if (area === 1 && w > 1.6)
+            for (const q of [-1, 1])
+              put(
+                this.drum,
+                x + q * w * 0.32,
+                y - h * 0.28,
+                z + d * 0.46,
+                0.48,
+                0.2,
+                0.48,
+                0x22232c,
+                1.57
+              );
+        }
         if (!circle && w > 1 && h > 0.8) {
           for (const sign of [-1, 1])
             put(

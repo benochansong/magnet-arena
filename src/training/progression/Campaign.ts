@@ -50,6 +50,7 @@ export type Level = keyof typeof levels;
 export type Settings = {
   mode: Mode;
   level: Level;
+  cinematic?: boolean;
   test?: number;
   start?: number;
   mission?: number;
@@ -253,8 +254,24 @@ export const scenarios = [
   ...trials,
   ...worlds,
   ...bossTests,
+  'CHARACTER REMASTER',
+  'METAL MATERIAL',
+  'WORLD LIGHTING',
+  'MAGNETIC EFFECTS',
+  'SHIELD REMASTER',
+  'BURST OVERDRIVE',
+  'TITAN ASSEMBLY FX',
+  'IMPACT MASTER',
+  'DESTRUCTION FX',
+  'AUDIO OVERHAUL',
+  'BOSS CINEMATIC',
+  'FINAL OVERDRIVE',
+  'GRAPHICS QUALITY',
+  'VISUAL STRESS TEST',
+  'FULL REMASTER CAMPAIGN',
 ];
 export const starts = [
   1, 1, 19, 14, 1, 5, 10, 31, 1, 1, 20, 6, 17, 7, 6, 16, 16, 11, 18, 19, 1, 31,
   1, 6, 11, 16, 21, 23, 5, 31, 1, 5, 10, 15, 20, 25, 5, 25, 25, 20, 25, 1, 25,
+  1, 6, 11, 1, 7, 16, 6, 12, 6, 16, 5, 25, 1, 25, 1,
 ];

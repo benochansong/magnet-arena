@@ -190,7 +190,9 @@ export class DamageSystem {
         (m.fallingUntil > time ? this.session.field.mods.collapse : 1),
       dir,
       credit,
-      m.mass
+      m.mass,
+      180,
+      speed
     );
     if (credit) m.chargedUntil = 0;
     if (credit && m.sourceId !== undefined)
@@ -202,7 +204,8 @@ export class DamageSystem {
     dir: Vec3,
     credit: Credit | undefined,
     mass: number,
-    limit = 180
+    limit = 180,
+    speed = 0
   ) {
     if (!e.alive) return;
     const s = this.session,
@@ -370,6 +373,7 @@ export class DamageSystem {
         y: pos.y,
         z: pos.z,
         label: 'ENEMY DESTROYED',
+        boss: !!e.ai,
         mass: e.spec.mass,
       });
     }
@@ -389,6 +393,12 @@ export class DamageSystem {
             ? 'shield'
             : 'hit',
       amount,
+      speed,
+      dx: dir.x,
+      dz: dir.z,
+      radius: e.spec.radius,
+      boss: !!e.ai,
+      weapon: (credit?.mode ?? 0) >= 20,
       label,
       x: pos.x,
       y: pos.y,

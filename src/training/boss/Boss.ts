@@ -633,7 +633,14 @@ export class Boss {
     if (this.timer > 0) return;
     switch (this.state) {
       case 'SPAWN':
-        this.enter('INTRO', s.run!.settings.test ? 0.65 : 3);
+        this.enter(
+          'INTRO',
+          s.run!.settings.test &&
+            s.run!.settings.test <= 76 &&
+            !s.run!.settings.cinematic
+            ? 0.65
+            : 3.6
+        );
         break;
       case 'INTRO':
       case 'RECOVERING':

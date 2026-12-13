@@ -160,27 +160,29 @@ export class RunView {
     if (!r.paused) {
       for (const sound of r.sounds.splice(0)) audio.signal(sound);
       audio.music(
-        r.over
-          ? r.phase
-          : state === 'INTERMISSION' ||
-              state === 'STAGE_CLEAR' ||
-              state === 'WAVE_CLEAR'
-            ? 'INTERMISSION'
-            : state === 'STAGE_INTRO'
-              ? 'PREPARATION'
-              : !r.active
-                ? 'WAVE_START'
-                : p.boss
-                  ? r.chief?.phase === 4
-                    ? 'ASCENSION'
-                    : (r.chief?.phase ?? 1) >= 2
-                      ? 'BOSS_RAGE'
-                      : 'BOSS_COMBAT'
-                  : r.final || d.intensity === 'PEAK'
-                    ? 'INTENSE_COMBAT'
-                    : d.snapshot.elites
-                      ? 'ELITE_COMBAT'
-                      : 'NORMAL_COMBAT'
+        state === 'STAGE_CLEAR' && p.n === 25
+          ? 'VICTORY'
+          : r.over
+            ? r.phase
+            : state === 'INTERMISSION' ||
+                state === 'STAGE_CLEAR' ||
+                state === 'WAVE_CLEAR'
+              ? 'INTERMISSION'
+              : state === 'STAGE_INTRO'
+                ? 'PREPARATION'
+                : !r.active
+                  ? 'WAVE_START'
+                  : p.boss
+                    ? r.chief?.phase === 4
+                      ? 'ASCENSION'
+                      : (r.chief?.phase ?? 1) >= 2
+                        ? 'BOSS_RAGE'
+                        : 'BOSS_COMBAT'
+                    : r.final || d.intensity === 'PEAK'
+                      ? 'INTENSE_COMBAT'
+                      : d.snapshot.elites
+                        ? 'ELITE_COMBAT'
+                        : 'NORMAL_COMBAT'
       );
     }
     if (
@@ -303,7 +305,7 @@ export class RunView {
         r.settings.mode === 'campaign'
       ) {
         head = 'MAGNET OVERLORD DEFEATED　 /　 SYSTEM CONTROL RESTORED';
-        title = 'YOU ARE THE MASTER OF MAGNETISM';
+        title = 'MASTER OF MAGNETISM';
         sub = 'THE ARENA IS YOUR WEAPON';
       }
       panel.children[0].textContent = head;

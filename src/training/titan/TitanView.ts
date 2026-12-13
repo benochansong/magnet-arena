@@ -1,3 +1,4 @@
+import { bevel, alloy } from '../visual/Foundry.ts';
 import * as T from 'three';
 import { Vec3 } from 'cannon-es';
 import type { TitanAssembly } from './TitanAssembly.ts';
@@ -14,10 +15,7 @@ function batch(geo: T.BufferGeometry, material: T.Material, count = 64) {
   return m;
 }
 export class TitanView {
-  shell = batch(
-    new T.BoxGeometry(),
-    new T.MeshStandardMaterial({ metalness: 0.46, roughness: 0.51 })
-  );
+  shell = batch(bevel, alloy(0xffffff, 0.74, 0.36), 98);
   beams = batch(new T.BoxGeometry(), new T.MeshBasicMaterial());
   ghosts = batch(
     new T.BoxGeometry(),
@@ -41,6 +39,7 @@ export class TitanView {
   last = -1;
   owner?: TitanAssembly;
   constructor(scene: T.Scene) {
+    this.shell.castShadow = true;
     scene.add(this.shell, this.beams, this.ghosts, this.core);
     el('game').insertAdjacentHTML(
       'beforeend',
@@ -75,7 +74,10 @@ export class TitanView {
     else d.rotation.set(0, yaw, 0);
     d.updateMatrix();
     mesh.setMatrixAt(mesh.count, d.matrix);
-    mesh.setColorAt(mesh.count++, this.color.setHex(color));
+    mesh.setColorAt(
+      mesh.count++,
+      this.color.setHex(color).multiplyScalar(mesh === this.beams ? 1.8 : 1)
+    );
   }
   link(a: Vec3, b: Vec3, r = 0.035, c = mint, mesh = this.beams) {
     const v = b.vsub(a),
@@ -314,8 +316,51 @@ export class TitanView {
           box(0, 0, 0.42, 0.68, 0.13, 0.14, gold, head, true);
           box(0, 0.47, -0.58, 1.24, 0.15, 0.23, tint, torso, true);
           for (const sign of [-1, 1]) {
-            box(0.48 * sign, -1.34, 0, 0.46, 0.96, 0.51, 0x344a63, torso);
-            box(0.48 * sign, -1.81, 0.08, 0.64, 0.28, 0.8, 0x182c42, torso);
+            const step = t.index === 5 ? 0.29 * sign * Math.sin(time * 8) : 0;
+            box(
+              0.48 * sign,
+              -1.34,
+              step * 0.65,
+              0.46,
+              0.96,
+              0.51,
+              0x344a63,
+              torso
+            );
+            box(
+              0.48 * sign,
+              -1.81 + Math.max(0, step * 0.41),
+              0.08 + step,
+              0.64,
+              0.28,
+              0.8,
+              0x182c42,
+              torso
+            );
+            for (let j = 0; j < 3; j++) {
+              box(
+                sign * (0.91 + j * 0.11),
+                0.52 - j * 0.22,
+                0,
+                0.65,
+                0.19,
+                1.15,
+                j === 1 ? 0x182836 : 0x8198aa,
+                torso
+              );
+              box(
+                sign * (0.91 + j * 0.11),
+                0.54 - j * 0.22,
+                -0.59,
+                0.51,
+                0.05,
+                0.07,
+                tint,
+                torso,
+                true
+              );
+            }
+            box(sign * 0.45, 0.18, -0.47, 0.18, 1.12, 0.32, 0x153342, torso);
             if (parts.length > (sign === 1 ? 3 : 2))
               box(1.03 * sign, 0.38, 0, 0.73, 0.23, 0.96, 0xf0a34b, torso);
           }

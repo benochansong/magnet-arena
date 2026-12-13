@@ -79,10 +79,10 @@ test('vortex rendering, focus loss, slow motion clock, shield explosion and rese
   );
   const timing = await page.evaluate(() => {
     const b = trainingQA.burst;
-    b.lock = 0;
+    b.impact.reset();
     b.cue({ type: 'critical', amount: 70, mass: 45 });
     const frozen = b.delta(0.05);
-    b.lock = 0;
+    b.impact.reset();
     b.cue({ type: 'destroy', mass: 120 });
     return [frozen, b.delta(0.1), b.delta(0.1), b.delta(0.1)];
   });

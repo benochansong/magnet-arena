@@ -1,3 +1,7 @@
+import { options as visualOptions } from './visual/Options.ts';
+import { trials } from './visual/Trials.ts';
+import { Flux } from './visual/Flux.ts';
+import { weight } from './visual/Impact.ts';
 import './training.css';
 import { TitanView } from './titan/TitanView.ts';
 import { DestructionView } from './destruction/DestructionView.ts';
@@ -31,6 +35,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
       '<p>시험장을 열려면 WebGL 2를 지원하는 브라우저와 그래픽 가속이 필요합니다.</p><a href="?">메인 메뉴</a>';
     return;
   }
+  const flux = new Flux(scene.pipeline);
   const effects = new EffectsManager(scene.scene),
     audio = new AudioManager(),
     assist = new AimAssist(scene.scene),
@@ -65,6 +70,8 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     assist.bind();
     ui.bind(session.arena);
     effects.reset();
+    flux.reset();
+    audio.scene(session.arena.zone?.i ?? 0);
     motion.bind(session);
     guard.bind(session.shield);
     burst.bind(session.burst);
@@ -178,6 +185,25 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
       hud.records.write();
     });
   }
+  visualOptions(audio, scene.pipeline, flux, burst, battle);
+  trials(
+    () => session,
+    audio,
+    () => !paused && !growth.info && !run?.selecting
+  );
+  const cinema = document.createElement('div');
+  cinema.id = 'cinema';
+  cinema.hidden = true;
+  cinema.innerHTML =
+    '<small></small><b></b><button class="chip">건너뛰기 ↗</button>';
+  el('game').append(cinema);
+  cinema.querySelector('button')!.onclick = () => {
+    if (run?.chief?.intro && !paused) {
+      run.chief.enter('IDLE', 0.2);
+      input.clear();
+      canvas.focus();
+    }
+  };
   if (options || run) unlock();
   window.addEventListener('pointerdown', unlock, { once: true });
   window.addEventListener('keydown', unlock, { once: true });
@@ -196,13 +222,34 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
           : burst.delta(Math.min(0.1, elapsed));
     last = now;
     fps += 0.08 * (1 / elapsed - fps);
-    if (!paused) scene.tuneResolution(elapsed);
+    if (!paused && elapsed < 0.24) scene.tuneResolution(elapsed);
     const p = session.player,
       field = session.field;
     const hero = p.body.position,
       chief = run?.chief;
+    const intro = !!chief?.intro && chief.e.alive,
+      ending = run?.phase === 'STAGE_CLEAR' && run.plan.n === 25;
+    cinema.hidden = !intro || paused;
+    if (intro && chief) {
+      input.clear();
+      cinema.children[0].textContent = 'TITAN   /   0' + (chief.i + 1);
+      cinema.children[1].textContent = chief.e.spec.name;
+    }
     const shot =
-      chief?.intro && chief.e.alive ? Math.min(0.55, chief.timer * 0.72) : 0;
+      intro && !scene.pipeline.reduced
+        ? 0.84 * Math.min(1, chief!.timer * 2)
+        : 0;
+    scene.camera.emphasis = scene.pipeline.reduced
+      ? 0
+      : ending
+        ? -16
+        : intro
+          ? -21 * shot
+          : session.titan.state === 'ASSEMBLING'
+            ? 5 * Math.sin(Math.PI * session.titan.progress)
+            : chief?.state === 'PHASE_TRANSITION'
+              ? 5
+              : 0;
     scene.camera.update(
       hero.x + ((chief?.e.pos.x ?? hero.x) - hero.x) * shot,
       hero.z + ((chief?.e.pos.z ?? hero.z) - hero.z) * shot,
@@ -266,6 +313,14 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     scene.sync(session.arena, p, session.time, field);
     motion.draw(session, scene, input);
     for (const e of session.collisions.events) {
+      if (e.type === 'titan') burst.impact.hit(e, session.titan.index === 7);
+      if (burst.rich && !(e.type === 'block' && guard.suppress(e))) flux.cue(e);
+      const hit = weight(e);
+      if (shake && hit >= 2) {
+        scene.camera.strikeX = e.dx ?? 0;
+        scene.camera.strikeZ = e.dz ?? 0;
+        scene.camera.shake = Math.max(scene.camera.shake, hit * 0.052);
+      }
       if (e.type === 'titan') {
         audio.play(e, p.body.position);
         if (
@@ -360,7 +415,10 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     burst.draw();
     if (hud && run) hud.draw(run, audio);
     growth.draw();
-    scene.renderer.render(scene.scene, scene.camera.camera);
+    flux.draw(session, dt);
+    if (!run && !paused) audio.music(combat ? 'NORMAL_COMBAT' : 'PREPARATION');
+    scene.actors.draw(session, dt, scene.pipeline.tier, scene.pipeline.reduced);
+    scene.pipeline.draw(session, dt);
     requestAnimationFrame(frame);
   }
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa'))
@@ -371,6 +429,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
         },
         scene,
         effects,
+        flux,
         audio,
         assist,
         motion,
