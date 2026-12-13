@@ -7,6 +7,8 @@ import {
   traits,
 } from '../src/training/progression/Campaign.ts';
 import { Vec3 } from 'cannon-es';
+import { seeded } from '../src/training/evolution/Evolution.ts';
+import { lookup } from '../src/training/evolution/Database.ts';
 const input = { mx: 0, mz: 0, pull: false, aim: { x: 0, z: 0 } };
 function step(r, n = 1) {
   for (let i = 0; i < n; i++) {
@@ -26,6 +28,11 @@ function kill(r, e) {
   while (e.alive) c.damage.hit(e, 5000, new Vec3(1, 0, 0), undefined, 40, 5000);
 }
 function accelerate(r) {
+  if (r.selecting) {
+    const ids = r.growth.offers;
+    assert.ok(r.choose(ids.find((id) => lookup[id]?.tier === 3) ?? ids[0]));
+    return;
+  }
   const s = r.session;
   if (r.active) {
     for (const e of s.combat.enemies) kill(r, e);
@@ -114,6 +121,9 @@ test('maintenance, shortage supply, optional missions and stage physics continui
   assert.equal(r.score, score);
   assert.equal(s.player.hp, 65);
   step(r, 140);
+  assert.equal(r.phase, 'UPGRADE_SELECTION');
+  r.choose(r.growth.offers[0]);
+  step(r);
   assert.equal(r.phase, 'INTERMISSION');
   assert.equal(r.timer < 12, true);
   assert.equal(s.combat.living, 0);
@@ -172,6 +182,7 @@ for (const mode of ['campaign', 'endless'])
       const r = new SurvivalRun({ mode, level: 'normal' }),
         events = [],
         ids = new Set();
+      r.growth.rng = seeded(1);
       r.rewards.listeners.add((e) => {
         assert.ok(!ids.has(e.id));
         ids.add(e.id);
@@ -224,14 +235,26 @@ for (const mode of ['campaign', 'endless'])
       );
       assert.equal(
         events.filter((e) => e.hook === 'onUpgradeOpportunity').length,
-        limit
+        mode === 'campaign' ? 24 : limit
       );
+      assert.equal(r.growth.count, mode === 'campaign' ? 24 : limit);
       assert.equal(
         events.filter((e) => e.hook === 'onStageClear').length,
         Math.floor(limit / 5)
       );
       assert.equal(r.over, mode === 'campaign');
-      if (mode === 'campaign') assert.equal(r.phase, 'VICTORY');
+      if (mode === 'campaign') {
+        assert.equal(r.phase, 'VICTORY');
+        assert.ok(
+          Object.keys(r.growth.levels).some((id) => lookup[id].tier === 3)
+        );
+        let value;
+        const store = { getItem: () => value, setItem: (_, v) => (value = v) };
+        new Records(store).finish(r);
+        const saved = new Records(store);
+        assert.equal(saved.best(mode, 'normal').score, r.score);
+        assert.ok(saved.meta.legend > 0);
+      }
     }
   );
 
@@ -300,37 +323,68 @@ test('a real core attacker and reinforced adversary retain distinct damage rules
 });
 
 test('all elite traits operate on per-enemy copies without altering the next wave', () => {
- const r=game(19,36),d=r.director,s=r.session,c=s.combat;
- d.warnings=[];d.queue=[];
- for(const trait of traits){
- const order={kind:'gunner',traits:[trait],mark:false,boss:false};
- assert.equal(d.warn(order),true);
- d.materialize(d.warnings.pop());
- }
- const [boost,plate,swift,mag,core,regen,commander,jammer]=c.enemies;
- assert.equal(c.living,8);assert.ok(boost.spec.interval<plate.spec.interval);
- assert.ok(plate.armor>0&&swift.spec.speed>mag.spec.speed&&mag.spec.resistance>=.92);
- regen.hp-=5;regen.lastDamage=s.time-5;const budget=regen.regen;
- c.update(regen,1/120);assert.equal(regen.regen,budget-1);
- c.update(regen,1/120);assert.equal(regen.regen,budget-1);
- commander.pos.copy(swift.pos);d.inspect();assert.ok(swift.commanded);
- kill(r,commander);assert.ok(!swift.commanded);
- jammer.pos.copy(s.player.body.position);
- const range=s.field.range;r.attacked(jammer);assert.equal(s.field.range,range*.8);
- r.stats.time+=2.1;assert.equal(s.field.range,range);
- kill(r,core);assert.equal(s.burst.chain.pending.length,1);
- assert.equal(new SurvivalRun({level:'normal',mode:'campaign'}).stats.kills,0);
+  const r = game(19, 36),
+    d = r.director,
+    s = r.session,
+    c = s.combat;
+  d.warnings = [];
+  d.queue = [];
+  for (const trait of traits) {
+    const order = { kind: 'gunner', traits: [trait], mark: false, boss: false };
+    assert.equal(d.warn(order), true);
+    d.materialize(d.warnings.pop());
+  }
+  const [boost, plate, swift, mag, core, regen, commander, jammer] = c.enemies;
+  assert.equal(c.living, 8);
+  assert.ok(boost.spec.interval < plate.spec.interval);
+  assert.ok(
+    plate.armor > 0 &&
+      swift.spec.speed > mag.spec.speed &&
+      mag.spec.resistance >= 0.92
+  );
+  regen.hp -= 5;
+  regen.lastDamage = s.time - 5;
+  const budget = regen.regen;
+  c.update(regen, 1 / 120);
+  assert.equal(regen.regen, budget - 1);
+  c.update(regen, 1 / 120);
+  assert.equal(regen.regen, budget - 1);
+  commander.pos.copy(swift.pos);
+  d.inspect();
+  assert.ok(swift.commanded);
+  kill(r, commander);
+  assert.ok(!swift.commanded);
+  jammer.pos.copy(s.player.body.position);
+  const range = s.field.range;
+  r.attacked(jammer);
+  assert.equal(s.field.range, range * 0.8);
+  r.stats.time += 2.1;
+  assert.equal(s.field.range, range);
+  kill(r, core);
+  assert.equal(s.burst.chain.pending.length, 1);
+  assert.equal(
+    new SurvivalRun({ level: 'normal', mode: 'campaign' }).stats.kills,
+    0
+  );
 });
-test('stage replacement clears assembled mass and references, no replay of projectile damage',()=>{
- const r=game(5,39),s=r.session;
- s.combat.shots.pool[0].life=1;
- for(let i=0;i<200&&r.active;i++)accelerate(r);
- assert.equal(s.combat.shots.pool[0].life,0);
- assert.equal(r.phase,'WAVE_CLEAR');
- r.timer=0;step(r);assert.equal(r.phase,'STAGE_CLEAR');
- const hp=s.player.hp,score=r.score;
- r.timer=0;step(r);
- assert.equal(r.session.player.hp,hp);assert.equal(r.score,score);
- assert.equal(r.plan.stage.id,2);assert.equal(r.session.field.held.length,0);
- assert.equal(s.arena.physics.world.bodies.length,0);
+test('stage replacement clears assembled mass and references, no replay of projectile damage', () => {
+  const r = game(5, 39),
+    s = r.session;
+  s.combat.shots.pool[0].life = 1;
+  for (let i = 0; i < 200 && r.active; i++) accelerate(r);
+  assert.equal(s.combat.shots.pool[0].life, 0);
+  assert.equal(r.phase, 'WAVE_CLEAR');
+  r.timer = 0;
+  step(r);
+  r.choose(r.growth.offers[0]);
+  assert.equal(r.phase, 'STAGE_CLEAR');
+  const hp = s.player.hp,
+    score = r.score;
+  r.timer = 0;
+  step(r);
+  assert.equal(r.session.player.hp, hp);
+  assert.equal(r.score, score);
+  assert.equal(r.plan.stage.id, 2);
+  assert.equal(r.session.field.held.length, 0);
+  assert.equal(s.arena.physics.world.bodies.length, 0);
 });

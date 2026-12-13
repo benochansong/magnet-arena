@@ -129,6 +129,18 @@ export class AudioManager {
   }
   signal(name: string) {
     const pitches: Record<string, number[]> = {
+      choice: [294, 440, 588],
+      common: [330, 494],
+      rare: [330, 494, 660],
+      epic: [392, 587, 784, 988],
+      legend: [440, 659, 880, 1320],
+      reroll: [523, 392, 523],
+      synergy: [392, 494, 659],
+      master: [523, 659, 784, 1047],
+      evolve: [330, 440, 659, 880, 1320],
+      unlock: [587, 740, 880, 1175],
+      giant: [82, 164, 247],
+      awaken: [110, 220, 440],
       start: [220, 440],
       elite: [146, 155, 146],
       mission: [330, 494],

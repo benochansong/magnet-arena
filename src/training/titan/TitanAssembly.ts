@@ -45,6 +45,7 @@ export class TitanAssembly {
   maxMass = 0;
   message = '';
   until = 0;
+  scatter = false;
   manual = false;
   reason = '';
   damaged = false;
@@ -81,12 +82,26 @@ export class TitanAssembly {
         ? 1
         : 0;
   }
+  giant = false;
   get data() {
-    return profile(
+    const m = this.s.field.mods,
+      bot = this.index === 5;
+    const d = profile(
       this.active ? this.parts : select(this.s.field.held, this.index).parts,
       this.index,
       this.rules
     );
+    d.damage *= bot ? m.golem * (this.giant ? 1.35 : 1) : m.titan;
+    if (bot) {
+      d.interval /= m.agility;
+      if (this.giant) {
+        d.size *= 1.32;
+        d.range *= 1.32;
+        d.durability *= 1.4;
+        d.hp *= 1.4;
+      }
+    }
+    return d;
   }
   get cost() {
     return this.plan.cost * this.rules.cost;
@@ -104,7 +119,10 @@ export class TitanAssembly {
       f.held.length > this.rules.slots ||
       f.held.some(
         (m) =>
-          m.mass > config.maxMass || !m.magnetic || m.assembly || !m.durability
+          m.mass > f.mods.sovereign ||
+          !m.magnetic ||
+          m.assembly ||
+          !m.durability
       )
     )
       return '제어 한도 초과';
@@ -145,6 +163,12 @@ export class TitanAssembly {
     f.grace = 0;
     this.parts = items.parts;
     this.ammo = items.ammo;
+    this.giant =
+      !!f.mods.giant &&
+      this.index === 5 &&
+      this.parts.length >= 7 &&
+      this.parts.reduce((n, m) => n + m.mass, 0) >= 100;
+    if (this.giant) this.s.run?.notify('TITAN GOLEM', 'giant');
     this.maxMass = this.data.mass;
     this.maxHp = this.data.hp;
     this.elapsed = this.charge = 0;
@@ -204,23 +228,35 @@ export class TitanAssembly {
       m.magnetic &&
       f.energy > 1 &&
       !f.lock &&
-      f.mass + m.mass <= config.capacity &&
-      f.held.length < config.slots &&
-      b.position.distanceTo(player.body.position) <= config.range &&
+      f.mass + m.mass <= f.mods.capacity &&
+      f.held.length < f.mods.slots &&
+      b.position.distanceTo(player.body.position) <= f.range * f.mods.rebirth &&
       !f.blocked(m, player, arena)
     ) {
       f.take(m);
-      f.grace = config.grace;
+      f.grace = f.mods.grace * f.mods.rebirth;
     } else {
       const v = b.position.vsub(player.body.position);
       v.y = 0;
       v.normalize();
-      b.velocity.set(v.x * 2.4, 1.2, v.z * 2.4);
+      const speed = this.scatter ? 16 : 2.4;
+      b.velocity.set(v.x * speed, 1.2, v.z * speed);
+      if (this.scatter && this.weapon.credit) {
+        const c = this.weapon.credit;
+        m.lastAttacker = 'player';
+        m.mode = 26;
+        m.root = c.root;
+        m.creditUntil = c.until;
+        m.depth = 1;
+        m.power = 0.7;
+      }
     }
   }
   finish() {
     this.weapon.dispose();
     for (const m of [...this.parts, ...this.ammo]) this.restore(m, this.manual);
+    this.scatter = false;
+    this.giant = false;
     this.parts = [];
     this.ammo = [];
     this.starts.clear();
@@ -242,6 +278,25 @@ export class TitanAssembly {
       this.state === 'DESTROYED'
     )
       return;
+    if (
+      this.online &&
+      this.index === 6 &&
+      !broken &&
+      this.s.field.mods.awakening &&
+      this.parts.length
+    ) {
+      this.weapon.root();
+      this.s.evolution.pulse(
+        this.s,
+        'TORNADO RELEASE',
+        this.weapon.center,
+        6,
+        42,
+        this.weapon.credit
+      );
+      manual = false;
+      this.scatter = true;
+    }
     this.manual = manual && !this.weapon.ball;
     this.state = broken ? 'DESTROYED' : 'DISASSEMBLING';
     this.elapsed = 0;
@@ -253,7 +308,15 @@ export class TitanAssembly {
   wear(loss: number, part = this.parts.at(-1)) {
     if (!this.online || !part) return;
     const d = this.data;
-    part.durability = Math.max(0, part.durability - loss / d.durability);
+    part.durability = Math.max(
+      0,
+      part.durability -
+        (loss *
+          (part.sourceId !== undefined || part.debris
+            ? this.s.field.mods.recycle
+            : 1)) /
+          d.durability
+    );
     if (part.durability === 0) {
       this.parts.splice(this.parts.indexOf(part), 1);
       this.restore(part);
@@ -320,7 +383,13 @@ export class TitanAssembly {
         this.timeLeft -= dt;
         if (
           this.timeLeft <= 0 ||
-          (this.plan.drain && !f.spend(this.plan.drain * dt, 0))
+          (this.plan.drain &&
+            !f.spend(
+              this.plan.drain *
+                dt *
+                (this.index === 5 ? f.mods.drain : 1 - f.mods.sustain),
+              0
+            ))
         )
           this.end();
       }

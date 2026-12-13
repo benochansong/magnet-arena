@@ -44,7 +44,10 @@ export const stateLabels = {
 };
 type State = keyof typeof stateLabels;
 type Skill = 'dash' | 'grapple' | 'vault';
+import { base, type Modifiers } from './evolution/Registry.ts';
 export class PlayerController {
+  mods: Modifiers = base;
+  arrived = false;
   body = new Body({
     mass: 75,
     material: new Material({ friction: 0, restitution: 0 }),
@@ -64,7 +67,7 @@ export class PlayerController {
   airDash = false;
   dashSpeed = 0;
   cooldown = { dash: 0, grapple: 0, vault: 0 };
-  charges = config.dash.charges;
+  charges = this.mods.dash;
   refill = 0;
   remaining = 0;
   invulnerableFor = 0;
@@ -111,12 +114,11 @@ export class PlayerController {
         if (key !== 'dash' || this.charges) this.cue(fx, 'ready');
       }
     }
-    if (this.charges < config.dash.charges) {
+    if (this.charges < this.mods.dash) {
       this.refill -= dt;
       if (this.refill <= 1e-8) {
         this.charges++;
-        this.refill =
-          this.charges === config.dash.charges ? 0 : config.dash.refill;
+        this.refill = this.charges === this.mods.dash ? 0 : config.dash.refill;
         this.cue(fx, 'ready');
       }
     }
@@ -197,8 +199,7 @@ export class PlayerController {
       this.dashSpeed =
         config.dash.speed * (near ? 1 : 0.9) * (this.grounded ? 1 : 0.85);
       if (!this.grounded) this.airDash = true;
-      if (this.charges === config.dash.charges)
-        this.refill = config.dash.refill;
+      if (this.charges === this.mods.dash) this.refill = config.dash.refill;
       this.charges--;
       this.invulnerableFor = Math.max(this.invulnerableFor, 0.1);
       this.lastDodge = fx.time;
@@ -210,9 +211,9 @@ export class PlayerController {
       this.state = 'VAULT';
       this.remaining = 0.18;
       this.body.velocity.set(
-        x * config.vault.horizontal,
+        x * config.vault.horizontal * this.mods.speed,
         config.vault.vertical,
-        z * config.vault.horizontal
+        z * config.vault.horizontal * this.mods.speed
       );
       this.cue(fx, 'jump');
     }
@@ -246,21 +247,26 @@ export class PlayerController {
     }
     this.timers(dt, fx);
     this.activate(input, a, f, fx, x, z);
+    this.arrived = false;
     if (this.route) {
       const { end, anchor } = this.route,
         rx = end.x - pos.x,
         rz = end.z - pos.z,
         left = Math.hypot(rx, rz);
       if (left < 0.12 || !anchor.active || !anchor.magnetic) {
+        this.arrived = left < 0.12 && anchor.active && anchor.magnetic;
         this.stop();
         v.x = 0;
         v.z = 0;
       } else {
-        const speed = Math.min(config.grapple.speed, Math.sqrt(2 * 65 * left));
+        const speed = Math.min(
+          Math.min(config.dash.speed, config.grapple.speed * this.mods.speed),
+          Math.sqrt(2 * 65 * left)
+        );
         this.steer(
           (rx / left) * speed,
           (rz / left) * speed,
-          config.grapple.acceleration * dt
+          config.grapple.acceleration * this.mods.accel * dt
         );
       }
     } else if (this.dashing) {
@@ -276,9 +282,11 @@ export class PlayerController {
       const sprint = input.sprint && !!(x || z),
         speed =
           (sprint ? config.sprintSpeed : config.moveSpeed) *
+          this.mods.speed *
           (this.armorScale > 1 ? 0.8 : 1);
       const acceleration =
         config.acceleration *
+        this.mods.accel *
         (f.shield?.engaged && f.shield.mode === 1 ? 0.87 : 1) *
         (sprint ? 1 - 0.1 * Math.min(1, f.mass / config.capacity) : 1);
       this.steer(
@@ -297,9 +305,9 @@ export class PlayerController {
       if (this.state !== 'VAULT' || !this.remaining) this.state = 'AIRBORNE';
       if (x || z)
         this.steer(
-          x * config.vault.horizontal,
-          z * config.vault.horizontal,
-          config.airControl * config.acceleration * dt
+          x * config.vault.horizontal * this.mods.speed,
+          z * config.vault.horizontal * this.mods.speed,
+          config.airControl * config.acceleration * this.mods.accel * dt
         );
     }
     this.before.copy(v);
@@ -316,6 +324,7 @@ export class PlayerController {
       if (Math.abs(ny) < 0.6 && this.before.dot(c.ni) * sign < -3)
         blocked = true;
     }
+    if (blocked) this.arrived = false;
     if (this.fast && blocked) {
       this.stop(true);
       this.cue(fx, 'bump');

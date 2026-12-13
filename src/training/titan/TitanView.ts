@@ -90,7 +90,7 @@ export class TitanView {
       f = t.s.field,
       w = t.weapon;
     const n = active ? t.parts.length : f.held.length;
-    set('blueprint', p.icon + '  ' + p.name);
+    set('blueprint', p.icon + '  ' + (t.giant ? 'TITAN GOLEM' : p.name));
     set(
       'recipe',
       active
@@ -118,7 +118,9 @@ export class TitanView {
         Math.round(d.damage) +
         ' · 내구 ' +
         Math.ceil(d.hp) +
-        (active ? ' / ' + Math.ceil(t.maxHp) : ' · ' + p.life + ' s')
+        (active
+          ? ' / ' + Math.ceil(t.maxHp)
+          : ' · ' + (p.life * t.rules.lifetime).toFixed(1) + ' s')
     );
     set(
       'titan-keys',
@@ -146,7 +148,7 @@ export class TitanView {
         node.classList.toggle('picked', i === (input.selection ?? t.index))
       );
     if (active) {
-      set('count', n + t.ammo.length + ' / 8');
+      set('count', n + t.ammo.length + ' / ' + t.rules.slots);
       set('mass', d.mass + massOf(t.ammo) + ' / ' + t.rules.capacity);
       set('action', w.ball ? '발사됨' : '조립 제어');
     }
@@ -302,6 +304,11 @@ export class TitanView {
             head = node(1);
           for (let i = 1; i < Math.min(6, parts.length); i++)
             this.link(torso, node(i), 0.34, 0x253441, this.shell);
+          if (t.giant) {
+            for (const side of [-1, 1])
+              box(side * 1.18, 0.28, 0, 0.73, 1.14, 1.25, 0xd99a50, torso);
+            box(0, 0, 0.94, 0.74, 0.74, 0.44, gold, torso, true);
+          }
           box(0, 0.05, 0, 0.91, 0.74, 0.82, 0x263a50, head);
           box(0, 0.44, 0, 0.81, 0.08, 0.68, 0x668594, head);
           box(0, 0, 0.42, 0.68, 0.13, 0.14, gold, head, true);

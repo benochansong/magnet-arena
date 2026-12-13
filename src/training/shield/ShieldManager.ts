@@ -96,9 +96,9 @@ export class ShieldManager {
         (m) =>
           m.magnetic &&
           m.slot < 0 &&
-          m.mass <= config.maxMass &&
+          m.mass <= f.mods.sovereign &&
           (m.state === 'IDLE' || m.state === 'SLEEPING') &&
-          dist(m) <= config.range
+          dist(m) <= f.range
       )
       .sort((a, b) => rank(a) - rank(b));
   }
@@ -119,9 +119,8 @@ export class ShieldManager {
     m.body.wakeUp();
     m.snagTime = 0;
     if (!m.tempered) {
-      m.maxDurability = m.durability = Math.round(
-        m.maxDurability * this.rules.durability
-      );
+      m.durability = Math.round(m.durability * this.rules.durability);
+      m.maxDurability = Math.round(m.maxDurability * this.rules.durability);
       m.tempered = true;
     }
   }
@@ -149,7 +148,7 @@ export class ShieldManager {
     if (this.cooldown > 0 || f.lock > 0 || f.heat >= config.heatMax) return;
     if (
       f.mass > this.rules.capacity ||
-      f.held.some((m) => m.mass > config.maxMass) ||
+      f.held.some((m) => m.mass > f.mods.sovereign) ||
       f.held.length > this.rules.slots
     ) {
       this.cue('shortage');
@@ -221,7 +220,25 @@ export class ShieldManager {
     if (!f.held.length) this.stop(true);
   }
   wear(m: MetalObject, loss: number, eject = false) {
-    m.durability = Math.max(0, m.durability - Math.max(1, Math.round(loss)));
+    const mods = this.session.field.mods;
+    const wear = Math.max(
+      1,
+      Math.round(
+        (loss * (m.debris || m.sourceId !== undefined ? mods.recycle : 1)) /
+          mods.armor
+      )
+    );
+    if (
+      mods.fortress &&
+      this.count === 1 &&
+      m.durability > 0 &&
+      wear >= m.durability &&
+      this.session.evolution.fortress(this.session)
+    ) {
+      m.durability = 1;
+      return;
+    }
+    m.durability = Math.max(0, m.durability - wear);
     if (!m.durability || eject) this.drop(m);
     else this.cue('damage', m);
   }
@@ -229,12 +246,17 @@ export class ShieldManager {
     this.blocks++;
     if (perfect) {
       this.perfects++;
+      this.session.evolution.gain(this.session, 'guard-' + this.perfects, 3);
       this.perfectCharge = true;
     }
     this.session.collisions.score += perfect ? 75 : 15;
     this.cue(perfect ? 'perfect' : points >= 30 ? 'brace' : 'block', m);
     const was = this.ready;
-    this.charge = Math.min(100, this.charge + points + (perfect ? 18 : 0));
+    this.charge = Math.min(
+      100,
+      this.charge +
+        (points + (perfect ? 18 : 0)) * this.session.field.mods.counter
+    );
     if (!was && this.charge >= this.rules.counterThreshold) {
       this.counterUntil = this.session.time + this.rules.counterWindow;
       this.cue('primed');

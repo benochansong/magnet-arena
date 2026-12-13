@@ -58,6 +58,7 @@ export class BurstManager {
       damage:
         mix(a.damage, b.damage) *
         r.damageScale *
+        (this.s.player.grounded ? 1 : 1 + this.s.field.mods.airBurst) *
         (mode === 3 ? r.shieldScale : 1),
       force: mix(a.force, b.force),
       cost: mix(a.cost, b.cost) * r.costScale,
@@ -177,6 +178,14 @@ export class BurstManager {
       air: !p.grounded,
       source: 'wave',
     };
+    if (full && s.field.mods.apocalypse)
+      s.evolution.pending = {
+        at: s.time + 0.42,
+        origin: origin.clone(),
+        credit,
+        radius: spec.radius * 0.85,
+        damage: spec.damage * 0.45,
+      };
     this.cooldown = spec.cd;
     this.casts++;
     if (mode === 2)

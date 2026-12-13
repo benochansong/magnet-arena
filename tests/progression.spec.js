@@ -67,6 +67,8 @@ test('real controls, pause, assembly, warnings, maintenance skip and retry', asy
     const c = trainingQA.session.combat;
     for (const e of c.enemies) c.damage.hit(e, 500, e.facing, undefined, 90);
   });
+  await expect(page.locator('#evolve')).toBeVisible();
+  await page.keyboard.press('Digit1');
   await expect(page.locator('#skip')).toBeVisible();
   await page.locator('#skip').click();
   await expect(page.locator('#wave-line')).toContainText('WAVE 02');
@@ -94,6 +96,7 @@ test('boss, supports, stage disposal and accelerated final victory', async ({
         c = s.combat;
       for (const e of c.enemies)
         if (e.alive) c.damage.hit(e, 5000, e.facing, undefined, 200, 5000);
+      if (r.selecting) r.choose(r.growth.offers[0]);
       if (r.active) r.elapsed += 0.65;
       else r.timer = 0;
       requestAnimationFrame(tick);

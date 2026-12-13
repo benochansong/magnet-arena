@@ -76,7 +76,10 @@ export class Vortex {
         (dz * pull + dx * spin) / d
       );
       force.vsub(b.velocity, force);
-      force.scale(9 / Math.max(1, Math.sqrt(a.mass / 10)), force);
+      force.scale(
+        (9 * s.field.mods.vortex) / Math.max(1, Math.sqrt(a.mass / 10)),
+        force
+      );
       force.y -= config.gravity;
       force.scale(a.mass, force);
       b.wakeUp();
@@ -105,7 +108,8 @@ export class Vortex {
         dir.normalize();
         const k =
           (1 - e.spec.resistance) * Math.min(1, (this.radius - d) * 0.7);
-        const pull = dt * 95 * k * Math.min(1, (d - 1.35) * 0.7);
+        const pull =
+          dt * 95 * s.field.mods.vortex * k * Math.min(1, (d - 1.35) * 0.7);
         const v = e.body.velocity;
         v.x += dir.x * pull - (dir.z * 18 + v.x * 3.5) * dt * k;
         v.z += dir.z * pull + (dir.x * 18 - v.z * 3.5) * dt * k;

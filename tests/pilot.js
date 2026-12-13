@@ -4,8 +4,16 @@ const r = new SurvivalRun({
   level: process.argv[2] || 'normal',
   mode: 'campaign',
 });
+import { seeded } from '../src/training/evolution/Evolution.ts';
+r.growth.rng = seeded(2026);
 let lastWave = 0;
 for (let i = 0; i < 120 * 2100 && !r.over; i++) {
+  if (r.selecting)
+    r.choose(
+      r.growth.offers.find((id) =>
+        ['regen', 'energy', 'hp', 'launch', 'aerial', 'infinite'].includes(id)
+      ) ?? r.growth.offers[0]
+    );
   const s = r.session,
     f = s.field,
     p = s.player.body.position;

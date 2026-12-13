@@ -18,6 +18,8 @@ import type { BattleOptions } from './combat/CombatManager.ts';
 import { SurvivalRun } from './progression/SurvivalRun.ts';
 import type { Settings } from './progression/Campaign.ts';
 import { RunView } from './progression/RunView.ts';
+import { EvolutionView } from './evolution/EvolutionView.ts';
+import { Evolution } from './evolution/Evolution.ts';
 export function startTraining(options?: BattleOptions, settings?: Settings) {
   const ui = new UIManager(),
     canvas = el<HTMLCanvasElement>('arena');
@@ -55,6 +57,8 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     ? new DestructionView(scene.scene)
     : undefined;
   function bind() {
+    if (run && hud && !run.settings.test)
+      run.growth.unlocks = new Set(hud.records.meta.unlocked);
     if (session.environment) destruction!.bind(session.environment);
     scene.bind(session.arena);
     scene.batchMetals(session.arena);
@@ -69,7 +73,8 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
   }
   bind();
   function pause() {
-    if (session.combat?.result || run?.over) return;
+    if (session.combat?.result || run?.over || run?.selecting || growth.info)
+      return;
     paused = !paused;
     run?.pause(paused);
     input.clear();
@@ -83,7 +88,27 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
       el('resume').focus();
     } else canvas.focus();
   }
-  const input = new InputManager(canvas, () => !paused, pause);
+  const growth = new EvolutionView(
+    () => session,
+    audio,
+    () => !paused,
+    () => {
+      input.clear();
+      acc = 0;
+      last = performance.now();
+      audio.update(false);
+      if (!growth.info && !run?.selecting) {
+        session.field.cancel();
+        session.titan.pause();
+        session.burst.cancel();
+      }
+    }
+  );
+  const input = new InputManager(
+    canvas,
+    () => !paused && !growth.info && !run?.selecting,
+    pause
+  );
   el('pause').onclick = pause;
   el('resume').onclick = pause;
   el('aim-help').onchange = () => {
@@ -99,6 +124,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     session.titan.clear();
     session.environment?.dispose();
     audio.lastPlayed.clear();
+    growth.practice = new Evolution();
     session.arena.physics.dispose();
     run = settings ? new SurvivalRun(settings) : undefined;
     session = run?.session ?? new TrainingSession(count, options);
@@ -164,7 +190,10 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
   window.addEventListener('resize', () => scene.resize());
   function frame(now: number) {
     const elapsed = Math.max(0.0001, (now - last) / 1000),
-      dt = paused ? 0 : burst.delta(Math.min(0.1, elapsed));
+      dt =
+        paused || growth.info || run?.selecting
+          ? 0
+          : burst.delta(Math.min(0.1, elapsed));
     last = now;
     fps += 0.08 * (1 / elapsed - fps);
     if (!paused) scene.tuneResolution(elapsed);
@@ -193,6 +222,11 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
         scene.camera.update(0, 3, 1);
         requestAnimationFrame(frame);
         return;
+      }
+      if (run?.selecting) {
+        input.clear();
+        acc = 0;
+        break;
       }
       if (run?.over) {
         paused = true;
@@ -316,6 +350,7 @@ export function startTraining(options?: BattleOptions, settings?: Settings) {
     guard.draw();
     burst.draw();
     if (hud && run) hud.draw(run, audio);
+    growth.draw();
     scene.renderer.render(scene.scene, scene.camera.camera);
     requestAnimationFrame(frame);
   }

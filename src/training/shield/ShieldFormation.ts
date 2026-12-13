@@ -97,7 +97,10 @@ export class ShieldFormation {
         sx = Math.sin(theta),
         cz = Math.cos(theta);
       const k =
-          ((p.fast ? 490 : 275) * h.rules.stability) / (1 + 0.006 * m.mass),
+          ((p.fast ? 490 : 275) *
+            h.rules.stability *
+            (p.fast ? h.session.field.mods.stability : 1)) /
+          (1 + 0.006 * m.mass),
         d = 2 * Math.sqrt(k);
       const orbit = spin * radius;
       this.force.set(
@@ -109,7 +112,10 @@ export class ShieldFormation {
           (p.body.velocity.z - sx * orbit - v.z) * d -
           cz * orbit * spin
       );
-      const max = (p.fast ? 570 : 330) * h.rules.stability;
+      const max =
+        (p.fast ? 570 : 330) *
+        h.rules.stability *
+        (p.fast ? h.session.field.mods.stability : 1);
       if (this.force.length() > max)
         this.force.scale(max / this.force.length(), this.force);
       // Constrain only the closing component. Leave tangential motion and wall
@@ -165,7 +171,10 @@ export class ShieldFormation {
         f.blocked(m, p, arena);
       m.snagTime = obstructed ? m.snagTime + dt : 0;
       if (
-        m.snagTime > 0.42 * h.rules.stability ||
+        m.snagTime >
+          0.42 *
+            h.rules.stability *
+            (p.fast ? h.session.field.mods.stability : 1) ||
         dist > 18 ||
         (dist < 0.85 && m.state === 'ORBITING') ||
         (!close && m.state === 'DEPLOYING' && time > m.arriveAt + 1.35)

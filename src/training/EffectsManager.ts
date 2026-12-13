@@ -78,7 +78,7 @@ export class EffectsManager {
     );
     this.points.frustumCulled = false;
     scene.add(this.points);
-    this.outlines = Array.from({ length: config.slots }, () => {
+    this.outlines = Array.from({ length: 16 }, () => {
       const b = new T.Box3Helper(new T.Box3(), new T.Color(cyan));
       scene.add(b);
       return b;
@@ -176,7 +176,10 @@ export class EffectsManager {
     this.range.visible = m.pulling || m.chargingHeavy;
     this.range.position.set(origin.x, 0.045, origin.z);
     this.range.scale.setScalar(m.chargingHeavy ? 2 + m.charge * 2 : m.range);
-    this.range.material.opacity = 0.4 + 0.35 * m.charge;
+    this.range.material.opacity = Math.min(
+      0.95,
+      0.4 * m.mods.force + 0.35 * m.charge
+    );
     this.range.material.color.setHex(m.chargingHeavy ? amber : cyan);
     this.reticle.position.set(aim.x, 0.06, aim.z);
     this.reticle.scale.setScalar(0.42);
@@ -219,7 +222,7 @@ export class EffectsManager {
         this.coords.set([origin.x, origin.y + 0.7, origin.z, v.x, v.y, v.z], n);
         n += 6;
         const k = (time * 1.6 + item.id * 0.13) % 1;
-        this.colors.set([0.2, 1, 0.78], d);
+        this.colors.set([0.2 * m.mods.force, 1, 0.78], d);
         this.dots.set(
           [
             v.x + (origin.x - v.x) * k,

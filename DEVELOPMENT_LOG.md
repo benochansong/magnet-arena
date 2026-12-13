@@ -167,3 +167,7 @@ Windows Chrome, AMD Radeon 880M, ANGLE D3D11, 개발 서버 1280×800, 동적 �
 기존 TrainingSession을 이용해 25웨이브 캠페인과 무한 생존을 연결했다. src/training/progression의 Campaign, SurvivalRun, WaveDirector, Stats, Records, Setup, RunView에 편성, 상태, 생성과 복구, 보상, 통계, 저장, 화면을 구현했다. CombatManager의 단판 종료 판정을 분리하고 CombatView에서 증원 로봇과 장비를 추가·정리한다. AudioManager에서 Web Audio 음악의 박자와 레이어를 전환한다.
 
 [진행 규칙](CAMPAIGN_SYSTEM.md)과 [테스트 결과](PHASE_09_TEST_REPORT.md)에 재현 방법, 임시 콘텐츠, 조정 내역과 성능 한계를 기록했다. 가속 캠페인 25파와 무한 51파를 통과했다. 조작만 쓰는 NORMAL 자동 전투는 9파에서 종료됐다.
+
+## 2026-12-13 · Phase 10 MAGNET EVOLUTION
+
+src/training/evolution에서 Database, Registry, Evolution, Effects, EvolutionView로 카드 정의, 계산, 추첨, 전투 효과, 화면을 분리했다. 강화가 끝나면 미처 놓지 못한 입력을 취소하고, 구역이 바뀌어도 남은 전설 대기시간을 유지한다. 진행 모드 외곽에 80kg과 120kg 금속을 배치했다. Records v3는 기존 기록과 옵션을 읽는다. [규칙](UPGRADE_SYSTEM.md)과 [검증 결과](PHASE_10_TEST_REPORT.md)에 실제 측정과 한계를 기록했다.

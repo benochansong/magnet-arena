@@ -22,7 +22,13 @@ export class ArenaManager {
   metals: MetalObject[] = [];
   targets: Target[] = [];
   sites: Site[];
-  constructor(count = 48, combat = false, dense = false, sites: Site[] = []) {
+  constructor(
+    count = 48,
+    combat = false,
+    dense = false,
+    sites: Site[] = [],
+    heavyStock = false
+  ) {
     this.sites = sites;
     this.physics = new PhysicsWorld(dense, sites.length > 0);
     // A wall's bounding sphere covers the arena. In crowded missions use
@@ -57,7 +63,9 @@ export class ArenaManager {
       }
       if (dense) {
         // Progressive spiral fills the inner arena first without stacking large bodies.
-        const metal = new MetalObject(i, catalog[i % 13], 0, 0),
+        // Replace two outer-ring items without increasing the body budget.
+        const stock = heavyStock && (i === 44 || i === 45) ? i - 31 : i % 13;
+        const metal = new MetalObject(i, catalog[stock], 0, 0),
           r = metal.body.boundingRadius;
         for (let j = 0; j < 2400; j++) {
           const angle = (i * 29 + j) * 2.39996;

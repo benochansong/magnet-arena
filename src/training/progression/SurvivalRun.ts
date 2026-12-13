@@ -8,7 +8,11 @@ import { levels, wavePlan, type Plan, type Settings } from './Campaign.ts';
 import { WaveDirector } from './WaveDirector.ts';
 import { Rewards } from './Stats.ts';
 
+import { Evolution } from '../evolution/Evolution.ts';
+import { apply } from '../evolution/Registry.ts';
+import { lookup, ranks, type Choice } from '../evolution/Database.ts';
 export type Phase =
+  | 'UPGRADE_SELECTION'
   | 'STAGE_INTRO'
   | 'WAVE_PREPARE'
   | 'WAVE_ACTIVE'
@@ -45,7 +49,40 @@ export class SurvivalRun {
   }
   rewards = new Rewards();
   stats = this.rewards.stats;
-  growth = new Map<string, number>();
+  growth = new Evolution();
+  get selecting() {
+    return this.phase === 'UPGRADE_SELECTION';
+  }
+  choose(id: Choice, revision = this.growth.revision) {
+    const g = this.growth,
+      s = this.session,
+      prior = g.mods;
+    if (!this.selecting || !g.choose(id, revision)) return false;
+    if (id === 'points') this.rewards.grant('reserve', 1000);
+    else if (id === 'restore')
+      s.player.hp = Math.min(g.mods.hp, s.player.hp + 30);
+    else {
+      const card = lookup[id],
+        i = card.family;
+      apply(s, g.mods);
+      const link = g.mods.links.find((c) => !prior.links.includes(c));
+      const rank =
+        g.mods.focus[i] > prior.focus[i] ? ranks[g.mods.focus[i]] : '';
+      this.notify(
+        [card.name, rank, link?.id].filter(Boolean).join(' · '),
+        ['common', 'rare', 'epic', 'evolve'][card.tier]
+      );
+      if (link) this.sounds.push('synergy');
+      if (rank) this.sounds.push('master');
+    }
+    this.intermission();
+    return true;
+  }
+  intermission() {
+    this.phase = this.plan.boss ? 'STAGE_CLEAR' : 'INTERMISSION';
+    this.timer = this.plan.boss ? 5 : this.plan.prep;
+    if (this.plan.boss) this.sounds.push('stage');
+  }
   get score() {
     return Math.round(this.stats.raw * levels[this.settings.level].score);
   }
@@ -83,6 +120,11 @@ export class SurvivalRun {
       settings.test ? (settings.start ?? 1) : 1,
       this.settings
     );
+    if (settings.test) {
+      this.growth.preset(settings.test);
+      for (const id of ['giant', 'dominion', 'apocalypse', 'fortress'])
+        this.growth.unlocks.add(id);
+    }
     this.session = this.createStage();
     this.director = new WaveDirector(this);
     this.rewards.start(this.plan.n);
@@ -105,7 +147,9 @@ export class SurvivalRun {
       progression: true,
     });
     s.run = this;
+    apply(s, this.growth.mods);
     s.titan.recommend = true;
+    if (this.settings.test === 50) s.titan.index = 5;
     if (old) {
       s.player.hp = old.player.hp;
       s.field.energy = old.field.energy;
@@ -113,6 +157,10 @@ export class SurvivalRun {
       s.titan.index = old.titan.index;
       s.field.attack = old.field.attack;
       s.burst.mode = old.burst.mode;
+      for (const [name, until] of old.evolution.timers) {
+        if (until > old.time)
+          s.evolution.timers.set(name, s.time + until - old.time);
+      }
     }
     this.stageStart = {
       kills: this.stats.kills,
@@ -363,22 +411,23 @@ export class SurvivalRun {
     }
     if (this.rewards.grant('maintenance', 0)) {
       s.player.hp = Math.min(
-        config.hp,
-        s.player.hp + Math.round(config.hp * 0.15)
+        s.field.mods.hp,
+        s.player.hp + Math.round(s.field.mods.hp * 0.15)
       );
-      s.field.energy = Math.min(config.energy, s.field.energy + 25);
+      s.field.energy = Math.min(s.field.mods.energy, s.field.energy + 25);
       s.field.heat = Math.max(0, s.field.heat - 35);
       this.supplied =
         !p.boss && this.director.usable() < 12
           ? this.director.supply(p.supply)
           : 0;
     }
-    this.rewards.emit('onUpgradeOpportunity', 'upgrade');
+    if (p.n !== 25 || this.settings.mode === 'endless')
+      this.rewards.emit('onUpgradeOpportunity', 'upgrade');
     this.reward = this.score - base.score;
     this.notify('WAVE CLEAR', 'clear');
   }
   step(input: Command) {
-    if (this.paused || this.over) return;
+    if (this.paused || this.over || this.selecting) return;
     const s = this.session,
       dt = config.step,
       d = s.combat!.damage,
@@ -389,12 +438,14 @@ export class SurvivalRun {
       return;
     }
     t.time += dt;
+    const blocks = s.shield.blocks;
     const before = s.shield.perfects,
       burst = s.burst.casts,
       moving = s.player.state,
       online = s.titan.online,
       destroyed = s.environment!.stats.destroyed;
     s.step(input);
+    t.blocks += s.shield.blocks - blocks;
     t.structures += s.environment!.stats.destroyed - destroyed;
     t.combo = Math.max(t.combo, d.peak);
     t.chain = Math.max(t.chain, s.burst.chain.best);
@@ -425,13 +476,13 @@ export class SurvivalRun {
       s.time - s.field.firedAt > 0.45
     ) {
       s.field.energy = Math.min(
-        config.energy,
-        s.field.energy + config.regen * dt
+        s.field.mods.energy,
+        s.field.energy + s.field.mods.regen * dt
       );
       s.field.heat = Math.max(0, s.field.heat - config.heatCool * dt);
     }
     if (this.surge > t.time)
-      s.field.energy = Math.min(config.energy, s.field.energy + 8 * dt);
+      s.field.energy = Math.min(s.field.mods.energy, s.field.energy + 8 * dt);
     if (s.player.hp <= 0) this.fail('장갑 소진 · 전투 피해');
     else if (this.coreHp <= 0) this.fail('아군 에너지 코어 파괴');
     else if (this.active) {
@@ -458,9 +509,13 @@ export class SurvivalRun {
           this.notify('', this.plan.mission ? 'mission' : 'start');
           break;
         case 'WAVE_CLEAR':
-          this.phase = this.plan.boss ? 'STAGE_CLEAR' : 'INTERMISSION';
-          this.timer = this.plan.boss ? 5 : this.plan.prep;
-          if (this.plan.boss) this.notify('STAGE COMPLETE', 'stage');
+          if (
+            (this.settings.mode === 'endless' || this.plan.n < 25) &&
+            this.growth.open(this.plan.n)
+          ) {
+            this.phase = 'UPGRADE_SELECTION';
+            this.sounds.push('choice');
+          } else this.intermission();
           break;
         case 'INTERMISSION':
           this.advance();

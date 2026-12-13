@@ -144,9 +144,11 @@ export class UIManager {
     set('pts', String(score).padStart(6, '0'));
     set('health', String(p.hp));
     set('energyNum', String(Math.floor(m.energy)));
+    el<HTMLMeterElement>('hpGauge').max = m.mods.hp;
+    el<HTMLMeterElement>('energyGauge').max = m.mods.energy;
     el<HTMLMeterElement>('hpGauge').value = p.hp;
     el<HTMLMeterElement>('energyGauge').value = m.energy;
-    set('count', m.held.length + ' / ' + config.slots);
+    set('count', m.held.length + ' / ' + m.mods.slots);
     set('mass', m.mass + ' / ' + Math.floor(m.capacity));
     set(
       'action',

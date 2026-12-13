@@ -149,7 +149,11 @@ export class ShieldView {
       'guard-charge',
       h.ready
         ? '우클릭 반격 · ' + (h.counterUntil - t).toFixed(1) + 's'
-        : '반격 ' + h.charge + ' / 60　유지 −' + h.cost + '/s'
+        : '반격 ' +
+            Math.floor(h.charge) +
+            ' / 60　유지 −' +
+            Number(h.cost.toFixed(2)) +
+            '/s'
     );
     el('guard-bar').firstElementChild!.setAttribute(
       'style',

@@ -13,7 +13,9 @@ import { layout } from './destruction/DestructionConfig.ts';
 import { TitanAssembly } from './titan/TitanAssembly.ts';
 import type { TitanRules } from './titan/AssemblyConfig.ts';
 import type { SurvivalRun } from './progression/SurvivalRun.ts';
+import { EvolutionEffects } from './evolution/Effects.ts';
 export class TrainingSession {
+  evolution = new EvolutionEffects();
   run?: SurvivalRun;
   titan: TitanAssembly;
   environment?: DestructionManager;
@@ -44,7 +46,13 @@ export class TrainingSession {
             : [40, 60, 50, 60, 60, 80, 50, 40, 48, 60, 50, 64][index - 13]
         : 48);
     const sites = layout(index);
-    this.arena = new ArenaManager(number, !!options, dense, sites);
+    this.arena = new ArenaManager(
+      number,
+      !!options,
+      dense,
+      sites,
+      options?.progression
+    );
     this.burst = new BurstManager(this, burstRules);
     this.arena.physics.world.addBody(this.player.body);
     this.collisions = new CollisionSystem(this.arena);
@@ -80,6 +88,7 @@ export class TrainingSession {
     this.environment?.step(input);
     this.player.afterStep(this.arena, this.collisions);
     this.titan.weapon.landed();
+    this.evolution.step(this);
     if (this.combat) {
       this.shield.collision.after();
       this.combat.after();

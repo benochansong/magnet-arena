@@ -2,6 +2,8 @@ import * as T from 'three';
 import type { SurvivalRun } from './SurvivalRun.ts';
 import { missions } from './Campaign.ts';
 import { grades, rating } from './Stats.ts';
+import { lookup } from '../evolution/Database.ts';
+import { summary, buildInfo } from '../evolution/EvolutionView.ts';
 import { Records } from './Records.ts';
 import { clock } from './Setup.ts';
 import { units } from '../combat/EnemyConfig.ts';
@@ -72,6 +74,7 @@ export class RunView {
       win = r.phase === 'VICTORY',
       rank = rating(s, r.settings, win);
     const report = this.records.finish(r, this.qa);
+    if (this.records.newUnlocks.length) audio.signal('unlock');
     if (report.startsWith('NEW')) audio.signal('record');
     el('outcome').hidden = false;
     el('brief').hidden = true;
@@ -81,7 +84,9 @@ export class RunView {
  <div class="run-grade"><strong>${rank.grade}</strong><div>${r.score.toLocaleString()} PTS<br>${s.style}</div></div>
  <p>STAGE ${Math.ceil(r.plan.n / 5)} · WAVE ${r.plan.n} · ${clock(s.time)}　${r.cause}</p>
  <p>처치 ${s.kills} · 엘리트 ${s.elites} · 보스 ${s.bosses} · 최고 콤보 ${s.combo} · 파괴 ${s.structures}건<br>주력 무기　${favorite(s.weapons, plans)}　 /　 주력 발사　${favorite(s.attacks, attacks)}</p>
+ <p>최종 빌드　${buildInfo(r.growth, r).name}<br>신규 해금　${this.records.newUnlocks.map((id) => lookup[id].name).join(' · ') || '없음'}</p>
  <details><summary>세부 통계 및 등급 기준</summary>
+ ${summary(r.growth, r)}
  <p>완료 ${s.cleared}웨이브 · 미션 보너스 ${s.missions}회 · 가한 피해 ${s.dealt} · 받은 피해 ${s.taken}<br>최고 연쇄 ${s.chain} · 완벽 방어 ${s.perfect} · 폭발 ${s.bursts} · 수집 ${s.collections}회<br>재활용 ${s.unique}개 / ${s.uniqueMass.toFixed(1)}kg · 반복 포함 ${s.mass.toFixed(1)}kg · 조립 ${s.assemblies}회<br>${plans.map((p, i) => p.name + ' ' + s.weapons[i].toFixed(1) + 's').join(' · ')}</p>
  <p>평가 ${rank.points}점　${grades.map(([n, g]) => g + ' ≥ ' + n).join(' / ')}<br>완주 또는 무한 25파 20점 · 완료 웨이브당 1점(최대 25) · 기본 점수 4천당 1점(최대 25) · 미션당 1.5점(최대 15) · 가한 피해 ÷ (받은 피해 + 100) ÷ 4(최대 10) · 난이도 점수 배율 × 6</p></details>
  <div class="actions"><button class="primary" id="retry">재도전 ↗</button><a class="chip" href="?mode=${r.settings.mode}">난이도 변경</a><a class="chip" href="?">메인 메뉴</a><a class="chip" href="?mode=training">훈련장</a></div>`;
@@ -195,7 +200,7 @@ export class RunView {
       );
     }
     const panel = el('brief');
-    panel.hidden = r.active || r.paused;
+    panel.hidden = r.active || r.paused || r.selecting;
     el('skip').hidden = state !== 'INTERMISSION';
     if (!panel.hidden) {
       let title = p.name,
@@ -222,7 +227,9 @@ export class RunView {
                 ' '
               );
         sub =
-          '장갑 +15 · 에너지 +25 · 열 −35　 /　' +
+          '장갑 +' +
+          Math.round(r.session.field.mods.hp * 0.15) +
+          ' · 에너지 +25 · 열 −35　 /　' +
           (r.supplied ? '보급 +' + r.supplied : '보급 없음') +
           (r.bonus ? ' · 미션 달성' : '');
       }

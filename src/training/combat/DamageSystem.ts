@@ -183,7 +183,13 @@ export class DamageSystem {
       0.4 *
       m.spec.damage *
       (credit ? m.power : 0.32);
-    this.hit(e, base, dir, credit, m.mass);
+    this.hit(
+      e,
+      base * (m.fallingUntil > time ? this.session.field.mods.collapse : 1),
+      dir,
+      credit,
+      m.mass
+    );
     if (credit && m.sourceId !== undefined)
       this.session.environment?.reward(m, e, credit);
   }
@@ -249,6 +255,7 @@ export class DamageSystem {
     }
     if (e.kind === 'scout' && mass < 5) factor *= 1.25;
     if (e.kind === 'striker' && side && e.state === 'ATTACK') factor *= 1.3;
+    if (credit && (credit.air || credit.fast)) factor *= s.field.mods.aerial;
     const amount = Math.min(
       e.hp,
       limit,
@@ -256,7 +263,22 @@ export class DamageSystem {
     );
     e.hp -= amount;
     e.lastDamage = s.time;
-    if (s.run && credit) s.run.stats.dealt += amount;
+    if (s.run && credit) {
+      const t = s.run.stats;
+      t.dealt += amount;
+      if (credit.mode >= 20 && credit.mode < 28) {
+        t.weaponDamage[credit.mode - 20] += amount;
+        if (!e.alive && credit.mode === 25) t.golemKills++;
+      }
+      if (credit.mode >= 5 && credit.mode <= 8) t.shieldDamage += amount;
+      if (credit.enhanced) t.counterDamage += amount;
+      if (credit.depth)
+        s.evolution.gain(
+          s,
+          'link-' + credit.root?.id + '-' + e.body.id + '-' + credit.depth,
+          1
+        );
+    }
     e.flash = 0.2;
     const heavy = mass >= 25 || raw > 60 || credit?.enhanced === true;
     const stagger =
@@ -285,7 +307,7 @@ export class DamageSystem {
     }
     if (credit) {
       s.field.energy = Math.min(
-        config.energy,
+        s.field.mods.energy,
         s.field.energy +
           (credit.mode >= 5 ? 0 : rules.impactRefund) +
           (e.hp === 0 && credit.mode < 9 ? rules.killRefund : 0)
@@ -329,6 +351,8 @@ export class DamageSystem {
     }
     if (!e.alive) {
       this.kills++;
+      if (credit)
+        s.evolution.gain(s, 'enemy-' + e.body.id, e.traits.length ? 5 : 2);
       s.run?.defeated(e, credit);
       e.enter('DEAD');
       e.body.collisionFilterMask = 0;

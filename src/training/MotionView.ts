@@ -164,7 +164,15 @@ export class MotionView {
     this.trail.visible =
       this.effects && (p.fast || !p.grounded || p.state === 'SPRINT');
     if (this.trail.visible) {
-      this.trail.material.color.setHex(p.dashing ? orange : cyan);
+      this.trail.material.color.setHex(
+        p.dashing
+          ? orange
+          : p.mods.lightning
+            ? 0xe2ff50
+            : p.mods.l.speed
+              ? 0x78afff
+              : cyan
+      );
       this.trail.count = this.history.length;
       this.history.forEach((v, i) => {
         const k = (1 - i / 8) * (p.state === 'SPRINT' ? 0.34 : 1);

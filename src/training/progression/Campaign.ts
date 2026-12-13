@@ -227,6 +227,7 @@ export function wavePlan(n: number, settings: Settings) {
   };
 }
 export type Plan = ReturnType<typeof wavePlan>;
+import { trials } from '../evolution/Database.ts';
 export const scenarios = [
   'WAVE FLOW',
   'DIFFICULTY SCALE',
@@ -237,5 +238,8 @@ export const scenarios = [
   'BOSS INTERFACE',
   'ENDLESS SURVIVAL',
   'FULL CAMPAIGN',
+  ...trials,
 ];
-export const starts = [1, 1, 19, 14, 1, 5, 10, 31, 1];
+export const starts = [
+  1, 1, 19, 14, 1, 5, 10, 31, 1, 1, 20, 6, 17, 7, 6, 16, 16, 11, 18, 19, 1, 31,
+];

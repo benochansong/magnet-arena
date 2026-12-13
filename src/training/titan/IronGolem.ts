@@ -29,7 +29,7 @@ export class IronGolem {
       !w.t.online ||
       w.t.index !== 5 ||
       distance(w.center, from, from.addScaledVector(limit, to.vsub(from))) >
-        1.07
+        1.07 * w.s.field.mods.guardian * (w.t.giant ? 1.32 : 1)
     )
       return false;
     w.t.wear(power * 1.25);
@@ -43,9 +43,11 @@ export class IronGolem {
       c = s.combat,
       pos = w.center,
       home = w.origin;
+    const scale = t.giant ? 1.32 : 1,
+      agility = s.field.mods.agility;
     if (t.state === 'ASSEMBLING') {
       pos.copy(w.clip(home, w.local(0, 0, 2.1, home), 0.9));
-      pos.y = 1.26;
+      pos.y = 1.26 * scale;
     } else {
       if (input.repel && c) {
         const point = new Vec3(input.aim.x, 1, input.aim.z);
@@ -56,16 +58,16 @@ export class IronGolem {
       }
       if (s.time >= this.next) {
         this.state = 'SEARCH';
-        this.next = s.time + 0.18;
+        this.next = s.time + 0.18 / agility / scale;
         const score = (e: Enemy) =>
           pos.distanceTo(e.pos) - (e.kind === 'gunner' ? 2 : 0);
         this.focus = this.mark?.alive
           ? this.mark
           : c?.enemies
-              .filter((e) => e.alive && score(e) < 13)
+              .filter((e) => e.alive && score(e) < 13 * scale)
               .sort((a, b) => score(a) - score(b))[0];
       }
-      const far = pos.distanceTo(home) > 14,
+      const far = pos.distanceTo(home) > 14 * scale,
         enemy = !far && this.focus?.alive ? this.focus : undefined;
       const goal = enemy?.pos ?? home,
         delta = goal.vsub(pos);
@@ -73,7 +75,9 @@ export class IronGolem {
       const d = delta.normalize();
       if (d > 0.1) w.dir.copy(delta);
       const near =
-        enemy && d < 2.5 + enemy.spec.radius && c!.nav.visible(pos, enemy.pos);
+        enemy &&
+        d < 2.5 * scale + enemy.spec.radius &&
+        c!.nav.visible(pos, enemy.pos);
       this.state =
         this.stumble > s.time
           ? 'STAGGER'
@@ -96,8 +100,14 @@ export class IronGolem {
         t.wear(3);
       } else if (this.state !== 'STAGGER' && !near && d > (enemy ? 1 : 2.35)) {
         for (const offset of [0, 0.76, -0.76, 1.48, -1.48]) {
-          const dest = w.local(0, 0, 4 * dt, pos, w.yaw + offset);
-          if (c && !c.nav.free(dest.x, dest.z, 0.78)) continue;
+          const dest = w.local(
+            0,
+            0,
+            4 * agility * scale * dt,
+            pos,
+            w.yaw + offset
+          );
+          if (c && !c.nav.free(dest.x, dest.z, 0.78 * scale)) continue;
           pos.copy(dest);
           this.walk += dt * 8;
           if (this.foot < s.time) {
@@ -136,7 +146,12 @@ export class IronGolem {
     ];
     t.parts.forEach((m, i) => {
       const [x, y, z, r] = nodes[i % 8];
-      w.pose(m, w.local(x, y, z), r);
+      const layer = Math.floor(i / 8);
+      w.pose(
+        m,
+        w.local(x * scale, y * scale, z * scale - layer * 0.8),
+        r * scale
+      );
     });
   }
 }

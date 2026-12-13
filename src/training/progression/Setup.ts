@@ -21,7 +21,7 @@ export function testLinks() {
         .map(
           (name, i) =>
             '<a class="chip" href="?mode=' +
-            (i === 7 ? 'endless' : 'campaign') +
+            (i === 7 || i === 21 ? 'endless' : 'campaign') +
             '&test=' +
             (i + 34) +
             (qa ? '&qa' : '') +

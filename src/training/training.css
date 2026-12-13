@@ -969,3 +969,235 @@
     flex-wrap: wrap;
   }
 }
+
+.codex-link,
+#codex summary {
+  color: var(--mint);
+  cursor: pointer;
+}
+#sheet .description {
+  max-width: 100%;
+  word-break: keep-all;
+}
+#sheet:not([data-state='menu']) .codex-link {
+  display: none;
+}
+#evolve,
+#loadout {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: radial-gradient(ellipse, #132e37cf, #030c11f7 78%);
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  padding: 3vh 3vw;
+  backdrop-filter: blur(5px);
+}
+#evolve > section {
+  width: min(1020px, 94vw);
+  text-align: center;
+}
+#evolve > section > small,
+#codex h2 {
+  color: var(--mint);
+  font: 800 13px var(--mono);
+  letter-spacing: 0.16em;
+}
+#evolve h1 {
+  justify-content: center;
+  font: 900 clamp(25px, 4vw, 48px) / 1 var(--mono);
+  letter-spacing: -0.05em;
+  margin: 12px 0;
+}
+#evolve p,
+#evolve > section > span,
+#codex p {
+  font: 500 13px/1.65 var(--sans);
+  color: #bad0d1;
+  word-break: keep-all;
+}
+.choices,
+.library,
+.manual {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 24px 0;
+}
+.tier0 {
+  --tier: #c7d6db;
+}
+.tier1 {
+  --tier: #65bdff;
+}
+.tier2 {
+  --tier: #d197ff;
+}
+.tier3 {
+  --tier: #ffc361;
+}
+.pick,
+#codex article {
+  background: linear-gradient(
+    144deg,
+    color-mix(in srgb, var(--tier) 16%, #0a1820),
+    #0a141c 72%
+  );
+  border: 1px solid color-mix(in srgb, var(--tier) 55%, #16232d);
+  border-top: 3px solid var(--tier);
+  padding: clamp(14px, 2vw, 24px);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+}
+.pick {
+  transition: transform 0.14s;
+  animation: card-in 0.22s ease-out;
+}
+.pick:hover,
+.pick:focus-visible {
+  box-shadow: 0 0 20px color-mix(in srgb, var(--tier) 27%, transparent);
+  transform: translateY(-5px);
+  border-color: var(--tier);
+}
+.pick.tier3 {
+  animation: gold-in 0.5s ease-out;
+}
+@keyframes card-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0.6;
+  }
+}
+@keyframes gold-in {
+  from {
+    box-shadow: 0 0 34px #ffc36166;
+  }
+}
+.pick small,
+.library small,
+.manual button,
+.glyph,
+.pick strong {
+  color: var(--tier);
+  font: 700 12px var(--mono);
+}
+.glyph {
+  font-size: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 22px 0 10px;
+}
+.pick h2,
+#codex h3 {
+  font: 900 clamp(18px, 2vw, 24px) / 1.07 var(--mono);
+  letter-spacing: -0.04em;
+  min-height: 2.18em;
+  margin: 4px 0;
+}
+.pick b {
+  font: 600 13px var(--mono);
+  color: #c9d5da;
+}
+.pick strong {
+  font-size: 17px;
+  display: block;
+  margin-top: auto;
+  padding: 14px 0;
+  border-block: 1px solid #ffffff20;
+}
+.pick footer {
+  margin-top: 14px;
+  font-size: 12px;
+  color: #c5d5da;
+}
+#evolve button:disabled,
+.manual button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#reroll {
+  padding: 11px 20px;
+  font-weight: 700;
+}
+#loadout .run-card,
+#codex {
+  width: min(980px, 94vw);
+}
+#loadout h3,
+.run-card p b,
+#outcome h3 {
+  color: var(--mint);
+  font-family: var(--mono);
+}
+.growth-stats {
+  padding: 14px;
+  background: #102831;
+  border-left: 2px solid var(--mint);
+  font: 600 13px/1.8 var(--mono);
+}
+.manual {
+  gap: 6px;
+}
+.manual button {
+  text-align: left;
+  white-space: normal;
+}
+#codex details {
+  padding: 15px 4px;
+  border-top: 1px solid #446064;
+  font: 700 15px var(--mono);
+}
+#codex article {
+  font: 500 13px/1.5 var(--sans);
+}
+#codex h3 {
+  font-size: 18px;
+  margin-top: 15px;
+}
+#codex h2 {
+  margin-top: 36px;
+}
+#close-build {
+  float: right;
+}
+@media (max-width: 760px) {
+  .choices,
+  .library,
+  .manual {
+    grid-template-columns: 1fr;
+  }
+  .glyph {
+    margin: 6px 0;
+    font-size: 22px;
+  }
+  .pick h2 {
+    min-height: 0;
+  }
+  .pick strong {
+    padding: 6px;
+  }
+  .pick p {
+    margin: 4px 0;
+  }
+  .pick footer {
+    margin-top: 6px;
+  }
+  .survival .train-score {
+    display: none;
+  }
+  #evolve > section > span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pick,
+  .pick.tier3 {
+    animation: none;
+    transition: none;
+  }
+}

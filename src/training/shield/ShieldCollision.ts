@@ -127,7 +127,10 @@ export class ShieldCollision {
     dir.normalize();
     this.hits.set(e.id, s.time + (blade ? h.rules.bladeInterval : 0.85));
     const raw =
-      Math.sqrt(m.mass) * speed * (blade ? 0.68 * h.rules.bladeDamage : 0.14);
+      Math.sqrt(m.mass) *
+      speed *
+      (1 + s.field.mods.cyclone) *
+      (blade ? 0.68 * h.rules.bladeDamage : 0.14);
     s.combat!.damage.hit(
       e,
       Math.min(blade ? h.rules.bladeLimit : 10, raw),

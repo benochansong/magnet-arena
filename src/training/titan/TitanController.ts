@@ -32,6 +32,21 @@ export class TitanController {
   duration = 0;
   power = 0;
   serial = 0;
+  hitsInRow = 0;
+  lastContact = -10;
+  awakenedAt = -1;
+  awaken(name: string, pos: Vec3, radius: number, power = 0.38) {
+    const s = this.s;
+    if (
+      !s.field.mods.awakening ||
+      this.awakenedAt > s.time ||
+      !this.credit ||
+      !this.t.parts.length
+    )
+      return;
+    this.awakenedAt = s.time + 0.45;
+    s.evolution.pulse(s, name, pos, radius, this.strength * power, this.credit);
+  }
   sign = 1;
   hit = new Map<Body, number>();
   walls = new Map<number, number>();
@@ -54,6 +69,9 @@ export class TitanController {
   }
   reset(counter: boolean) {
     this.golem = this.t.index === 5 ? new IronGolem(this) : undefined;
+    this.hitsInRow = 0;
+    this.awakenedAt = -1;
+    this.lastContact = -10;
     this.counter = counter;
     this.next = this.attackTime = this.serial = this.power = 0;
     this.lastCue = this.beamUntil = 0;
@@ -105,6 +123,8 @@ export class TitanController {
         m.depth = 1;
         m.mode = 21;
       }
+      if (hit.speed > 8 && (e || part || m))
+        this.awaken('IRON SCATTER', b.position, 4, 0.26);
       if (hit.speed > 5) {
         t.wear(hit.speed * 0.45);
         if (!this.ball) break;
@@ -198,6 +218,20 @@ export class TitanController {
     )
       e.enter('STAGGER', 0.4);
     this.count++;
+    if (t.index === 3 || t.index === 5) {
+      if (t.index === 3 && s.time - this.lastContact > 2) this.hitsInRow = 0;
+      this.lastContact = s.time;
+      this.hitsInRow++;
+      if (this.hitsInRow % 3 === 0)
+        this.awaken(
+          t.index === 3 ? 'TITAN COMBO' : 'GOLEM CRUSH',
+          e.pos,
+          4,
+          0.68
+        );
+      if (t.index === 5 && t.giant && this.hitsInRow % 2 === 0)
+        s.evolution.pulse(s, 'TITAN GOLEM', e.pos, 4, this.strength * 0.32, c);
+    }
     t.combos.hit(e);
     t.cue('titanHit', e.pos);
   }
@@ -341,6 +375,7 @@ export class TitanController {
       return;
     }
     this.root();
+    if (t.index === 2 && s.time > this.next + 1.6) this.serial = 0;
     this.serial++;
     this.sign = this.serial % 2 ? 1 : -1;
     this.power = t.charge;
@@ -445,6 +480,7 @@ export class TitanController {
     }
     if (attack && this.attackTime <= config.step) {
       this.wave(this.center, t.rules.shock);
+      this.awaken('HAMMER AFTERSHOCK', this.center, 6);
       t.wear(10 + this.power * 24);
     }
   }
@@ -552,6 +588,8 @@ export class TitanController {
     });
     if (attack) {
       this.sweep(start, this.center, 0.59 * d.size);
+      if (this.attackTime <= config.step && this.serial % 3 === 0)
+        this.awaken('BLADE FINISH', this.origin, 5.8, 0.55);
       if (this.attackTime <= config.step) t.wear(6 + this.power * 10);
     }
   }
@@ -630,6 +668,7 @@ export class TitanController {
       if (e) {
         if (this.hit.has(h.b)) continue;
         this.strike(e, from, 0.62 ** this.count);
+        if (this.count === 1) this.awaken('RAIL IMPACT', h.p, 3.2, 0.28);
         if (this.count < 3) continue;
       } else {
         const p = s.environment?.byBody.get(h.b);
@@ -825,6 +864,7 @@ export class TitanController {
     if (!this.ground && p.grounded && p.before.y < -3) {
       this.root();
       this.wave(this.origin, 3.7);
+      this.awaken('TITAN LANDING', this.origin, 6.4, 0.62);
       this.t.wear(5);
     }
     this.ground = p.grounded;

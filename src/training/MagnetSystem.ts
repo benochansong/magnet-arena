@@ -6,7 +6,9 @@ import type { MetalObject } from './MetalObject.ts';
 import type { PlayerController, Command } from './PlayerController.ts';
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 import type { ShieldManager } from './shield/ShieldManager.ts';
+import { base as baseMods, type Modifiers } from './evolution/Registry.ts';
 export class MagnetSystem {
+  mods: Modifiers = baseMods;
   shield?: ShieldManager;
   held: MetalObject[] = [];
   energy = config.energy;
@@ -35,16 +37,21 @@ export class MagnetSystem {
       : clamp(this.chargeTime / config.chargeMax);
   }
   get limit() {
-    return config.maxMass + (config.chargedMass - config.maxMass) * this.boost;
+    return Math.min(
+      180,
+      this.mods.sovereign + (config.chargedMass - config.maxMass) * this.boost
+    );
   }
   get capacity() {
-    return (
-      config.capacity + (config.chargedCapacity - config.capacity) * this.boost
+    return Math.min(
+      360,
+      this.mods.capacity +
+        (config.chargedCapacity - config.capacity) * this.boost
     );
   }
   get range() {
     return (
-      (config.range + (config.chargedRange - config.range) * this.boost) *
+      (this.mods.range + (config.chargedRange - config.range) * this.boost) *
       (this.shield?.session.run?.jammed ? 0.8 : 1)
     );
   }
@@ -72,7 +79,7 @@ export class MagnetSystem {
   spend(cost: number, heat: number) {
     if (this.energy + 1e-9 < cost) return false;
     this.energy = Math.max(0, this.energy - cost);
-    this.heat = Math.min(config.heatMax, this.heat + heat);
+    this.heat = Math.min(config.heatMax, this.heat + heat * this.mods.heat);
     this.delay = config.regenDelay;
     return true;
   }
@@ -95,7 +102,10 @@ export class MagnetSystem {
     if (!['SLEEPING', 'IDLE'].includes(m.state)) return '재포획 대기';
     if (m.body.position.distanceTo(p.body.position) > this.range)
       return '범위 밖';
-    if (this.held.length >= config.slots || this.mass + m.mass > this.capacity)
+    if (
+      this.held.length >= this.mods.slots ||
+      this.mass + m.mass > this.capacity
+    )
       return '용량 부족';
     if (this.blocked(m, p, a)) return '장애물';
     return '포획 가능';
@@ -127,7 +137,7 @@ export class MagnetSystem {
       candidates.sort((a, b) => fit(a) - fit(b));
     } else candidates.sort((l, r) => rank(l) - rank(r));
     for (const m of candidates) {
-      if (this.held.length >= config.slots) break;
+      if (this.held.length >= this.mods.slots) break;
       if (this.pullMode === 1 && m.id !== input.selected) continue;
       if (this.mass + m.mass > this.capacity || this.blocked(m, p, a)) continue;
       this.take(m);
@@ -182,8 +192,11 @@ export class MagnetSystem {
         m.safeUntil = time + config.recovery;
         continue;
       }
-      const angle = yaw + (m.slot * Math.PI * 2) / config.slots,
-        r = 2.05 + Math.min(2.4, 0.22 * Math.sqrt(m.mass));
+      const angle = yaw + (m.slot * Math.PI * 2) / this.mods.slots,
+        r =
+          2.05 +
+          0.16 * (this.mods.slots - 8) +
+          Math.min(2.4, 0.22 * Math.sqrt(m.mass));
       const goal = new Vec3(
         origin.x + Math.sin(angle) * r,
         origin.y + 1 + 0.04 * Math.sqrt(m.mass),
@@ -198,7 +211,14 @@ export class MagnetSystem {
       }
       const delta = goal.vsub(m.body.position),
         k =
-          (config.spring * load * (1 + 0.8 * this.boost + drift * 1.6)) /
+          (config.spring *
+            Math.min(
+              3,
+              this.mods.force *
+                (m.debris || m.sourceId !== undefined ? this.mods.scrap : 1)
+            ) *
+            load *
+            (1 + 0.8 * this.boost + drift * 1.6)) /
           Math.sqrt(Math.max(1, m.mass));
       if (delta.length() < 0.8) m.state = 'HELD';
       const accel = delta.scale(k);
@@ -208,7 +228,10 @@ export class MagnetSystem {
       );
       accel.y -= config.gravity;
       const force = accel.scale(m.mass),
-        max = config.maxForce * (1 + 0.8 * this.boost + drift * 1.3);
+        max =
+          config.maxForce *
+          this.mods.force *
+          (1 + 0.8 * this.boost + drift * 1.3);
       if (force.length() > max) force.scale(max / force.length(), force);
       m.body.applyForce(force);
     }
@@ -246,7 +269,9 @@ export class MagnetSystem {
         Math.min(1, Math.sqrt(m.mass / config.maxMass));
     const speed = Math.min(
       config.topSpeed - 1,
-      base * (this.attack === 3 ? 1 + (config.maxOutput - 1) * charge : 1)
+      base *
+        this.mods.launch *
+        (this.attack === 3 ? 1 + (config.maxOutput - 1) * charge : 1)
     );
     const flight = Math.min(1.15, dist / speed);
     const vy = Math.min(
@@ -277,7 +302,7 @@ export class MagnetSystem {
             len = d.length();
           return (
             m.magnetic &&
-            m.mass <= config.maxMass &&
+            m.mass <= this.limit &&
             (m.state === 'IDLE' || m.state === 'SLEEPING') &&
             len < 6 &&
             d.x * p.facing.x + d.z * p.facing.z > 0.6 * len &&
@@ -288,7 +313,12 @@ export class MagnetSystem {
     const cost = fallback
       ? config.repelCost
       : mode.cost * (this.attack === 3 ? 1 + 0.2 * charge : 1);
-    if (!this.spend(cost, fallback ? 8 : mode.heat)) {
+    if (
+      !this.spend(
+        cost * (this.attack === 3 ? this.mods.chargeCost : 1),
+        fallback ? 8 : mode.heat
+      )
+    ) {
       this.warn(p, fx);
       this.rapid = false;
       return;
@@ -335,7 +365,11 @@ export class MagnetSystem {
         ? 1
         : mode.factor *
           (1 + charge * 0.55) *
-          (boosted ? this.shield!.rules.counterDamage : 1);
+          (boosted ? this.shield!.rules.counterDamage : 1) *
+          (this.attack === 4 && this.mods.sovereign > config.maxMass
+            ? 1 + Math.min(0.35, m.mass / 180)
+            : 1) *
+          (m.mass >= 25 ? 1 + this.mods.artillery : 1);
     });
     const { x, y, z } = p.body.position;
     fx.events.push({
@@ -413,8 +447,8 @@ export class MagnetSystem {
       !this.shield?.engaged &&
       input.pull &&
       this.pullMode !== 2 &&
-      (this.mass > config.capacity ||
-        this.held.some((m) => m.mass > config.maxMass))
+      (this.mass > this.mods.capacity ||
+        this.held.some((m) => m.mass > this.mods.sovereign))
     )
       this.release(time);
     if (input.repel && this.attack === 1) this.rapid = true;
@@ -424,7 +458,8 @@ export class MagnetSystem {
       this.cooldown === 0 &&
       this.held.length
     ) {
-      this.chargingHeavy = this.energy >= attacks[3].cost;
+      this.chargingHeavy =
+        this.energy >= attacks[3].cost * this.mods.chargeCost;
       if (!this.chargingHeavy) this.warn(p, fx);
     }
     const wasHeavy = this.chargingHeavy;
@@ -432,7 +467,9 @@ export class MagnetSystem {
       this.heavyTime = Math.min(config.chargeMax, this.heavyTime + dt);
       if (
         this.energy <
-        attacks[3].cost * (1 + (0.2 * this.heavyTime) / config.chargeMax)
+        attacks[3].cost *
+          this.mods.chargeCost *
+          (1 + (0.2 * this.heavyTime) / config.chargeMax)
       ) {
         this.cancel();
         if (!this.shield?.engaged) this.release(time);
@@ -464,7 +501,7 @@ export class MagnetSystem {
       before === this.energy &&
       env?.tear(input, dt)
     ) {
-      this.grace = config.grace;
+      this.grace = this.mods.grace;
     } else if (
       input.pull &&
       !wasHeavy &&
@@ -481,7 +518,7 @@ export class MagnetSystem {
           (this.pullMode === 2 ? config.massHeat : config.pullHeat) * dt
         )
       ) {
-        this.grace = config.grace;
+        this.grace = this.mods.grace;
         this.pulling = true;
         if (time >= this.nextScan) {
           this.collect(input, p, a);
@@ -517,7 +554,10 @@ export class MagnetSystem {
   }
   recover(dt: number) {
     if (!this.delay)
-      this.energy = Math.min(config.energy, this.energy + config.regen * dt);
+      this.energy = Math.min(
+        this.mods.energy,
+        this.energy + this.mods.regen * dt
+      );
   }
   warn(p: PlayerController, fx: CollisionSystem) {
     if (fx.time - this.lastWarning < 0.6) return;

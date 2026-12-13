@@ -254,6 +254,11 @@ export class DestructionManager implements StructurePort {
     const loss =
       damage *
       d.resistance *
+      (credit
+        ? s.field.mods.structure *
+          (credit.depth ? s.field.mods.chain : 1) *
+          (credit.mode >= 20 ? s.field.mods.rampage : 1)
+        : 1) *
       (o.stage === 'CRITICAL' ? 1.35 : 1) *
       (root?.rules.decay ?? 1) ** depth;
     o.durability = Math.max(0, o.durability - loss);
@@ -278,6 +283,7 @@ export class DestructionManager implements StructurePort {
     });
     if (this.journal.length > 128) this.journal.shift();
     if (!o.durability) {
+      if (credit && d.mass >= 36) s.evolution.collapse(s, o.id);
       for (const q of o.parts) this.schedule(q, credit, dir);
       if (credit && root) {
         this.stats.best = Math.max(this.stats.best, depth);
@@ -471,9 +477,9 @@ export class DestructionManager implements StructurePort {
     if (f.pullMode !== 1) return 'G · 정밀 필요';
     if (f.lock > 0) return '과부하';
     if (m.spec.mass > f.limit) return '출력 부족';
-    if (f.held.length >= config.slots || m.spec.mass + f.mass > f.capacity)
+    if (f.held.length >= f.mods.slots || m.spec.mass + f.mass > f.capacity)
       return '용량 부족';
-    if (f.energy < L.tearCost * config.step) return '에너지 부족';
+    if (f.energy < L.tearCost * f.mods.tear * config.step) return '에너지 부족';
     const a = s.player.body.position;
     if (a.distanceTo(m.body.position) > L.tearRange) return '10 m 밖';
     const b = this.ray(a.vadd(new Vec3(0, 0.55, 0)), m.body.position);
@@ -499,7 +505,7 @@ export class DestructionManager implements StructurePort {
       s = this.s,
       f = s.field;
     if (!p || !p.attached || f.pullMode !== 1 || s.shield.engaged) return false;
-    if (this.reason(p) || !f.spend(L.tearCost * dt, 2 * dt)) {
+    if (this.reason(p) || !f.spend(L.tearCost * f.mods.tear * dt, 2 * dt)) {
       this.progress = 0;
       return true;
     }
@@ -509,6 +515,7 @@ export class DestructionManager implements StructurePort {
     const duration =
       (m.spec.mass >= 36 ? L.heavyTime : L.tearTime) *
       p.owner.site.design.strength *
+      f.mods.tear *
       (0.65 + 0.35 * p.owner.ratio) *
       (0.88 + d * 0.02) *
       (0.94 + (0.16 * m.spec.mass) / f.limit);

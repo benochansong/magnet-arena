@@ -18,6 +18,7 @@ export type EnemyState =
   | 'DEAD';
 import type { AttackRoot } from '../burst/BurstConfig.ts';
 export type Credit = {
+  derived?: string;
   root?: AttackRoot;
   source?: 'metal' | 'knockback' | 'wave' | 'core';
   until: number;

@@ -1,5 +1,10 @@
 import { levels, type Settings } from './Campaign.ts';
 export class Stats {
+  weaponDamage = Array<number>(8).fill(0);
+  golemKills = 0;
+  shieldDamage = 0;
+  counterDamage = 0;
+  blocks = 0;
   time = 0;
   cleared = 0;
   kills = 0;

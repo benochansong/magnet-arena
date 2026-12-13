@@ -114,7 +114,11 @@ export class CombatManager {
     const w = this.s.titan.weapon;
     const target =
         this.s.run?.target(e) ??
-        (e.kind === 'gunner' && e.id % 2 === 0 && w.golem && this.s.titan.online
+        (e.kind === 'gunner' &&
+        (e.id % 2 === 0 ||
+          (this.s.field.mods.guardian > 1 && e.id % 3 !== 0)) &&
+        w.golem &&
+        this.s.titan.online
           ? w.center
           : this.s.player.body.position),
       delta = target.vsub(e.pos);
