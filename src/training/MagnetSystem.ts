@@ -22,6 +22,7 @@ export class MagnetSystem {
   lock = 0;
   lastWarning = -2;
   nextScan = 0;
+  firedAt = -1;
   ray = new RaycastResult();
   get mass() {
     return this.held.reduce((sum, m) => sum + m.mass, 0);
@@ -198,7 +199,7 @@ export class MagnetSystem {
   }
   velocity(
     m: MetalObject,
-    aim: { x: number; z: number },
+    aim: { x: number; z: number; y?: number },
     angle: number,
     charge: number,
     playerVelocity?: Vec3
@@ -221,7 +222,7 @@ export class MagnetSystem {
       8,
       Math.max(
         -8,
-        (1 - b.position.y) / Math.max(0.12, flight) -
+        ((aim.y || 1) - b.position.y) / Math.max(0.12, flight) -
           (config.gravity * flight) / 2
       )
     );
@@ -261,6 +262,7 @@ export class MagnetSystem {
       this.rapid = false;
       return;
     }
+    this.firedAt = fx.time;
     this.cooldown = fallback ? config.cooldown : mode.cd;
     this.held = this.held.filter((m) => !shots.includes(m));
     shots.forEach((m, i) => {
@@ -278,6 +280,9 @@ export class MagnetSystem {
         : input.aim;
       const v = this.velocity(m, destination, angle, charge, p.body.velocity);
       m.movingShot = p.fast || !p.grounded || p.speed > config.moveSpeed;
+      m.mode = this.attack;
+      m.airShot = !p.grounded;
+      m.counter = fx.time - p.lastDodge < 0.85;
       b.wakeUp();
       b.collisionFilterMask = -1;
       b.applyImpulse(v.vsub(b.velocity).scale(m.mass), new Vec3(0, 0.024, 0));

@@ -38,6 +38,7 @@ export class EffectsManager {
     vy: 0,
     vz: 0,
     life: 0,
+    electric: false,
   }));
   nextSpark = 0;
   colors = new Float32Array(3 * 240);
@@ -83,8 +84,38 @@ export class EffectsManager {
       return b;
     });
   }
+  arc(x: number, y: number, z: number) {
+    for (let i = 0; i < 3; i++) {
+      const s = this.sparks[this.nextSpark];
+      this.nextSpark = (this.nextSpark + 1) % this.sparks.length;
+      s.x = x;
+      s.y = y;
+      s.z = z;
+      s.vx = (Math.random() - 0.5) * 7;
+      s.vy = Math.random() * 3;
+      s.vz = (Math.random() - 0.5) * 7;
+      s.life = 0.16;
+      s.electric = true;
+    }
+  }
   cue(e: Cue) {
-    if (['empty', 'overheat', 'denied', 'ready', 'step'].includes(e.type))
+    if (
+      [
+        'empty',
+        'overheat',
+        'denied',
+        'ready',
+        'step',
+        'scout',
+        'drone',
+        'stomp',
+        'combo',
+        'win',
+        'loss',
+        'warning',
+        'charge',
+      ].includes(e.type)
+    )
       return;
     const movement = [
       'jump',
@@ -119,6 +150,7 @@ export class EffectsManager {
       s.vy = Math.random() * (e.type === 'jump' ? -3 : 4);
       s.vz = (Math.random() - 0.5) * 6;
       s.life = 0.32;
+      s.electric = e.type === 'critical' || e.type === 'break';
     }
   }
   draw(
@@ -167,7 +199,7 @@ export class EffectsManager {
     });
     for (const item of a.metals) {
       const v = item.body.position;
-      if (item.slot >= 0) {
+      if (item.slot >= 0 && d < this.dots.length) {
         this.coords.set([origin.x, origin.y + 0.7, origin.z, v.x, v.y, v.z], n);
         n += 6;
         const k = (time * 1.6 + item.id * 0.13) % 1;
@@ -209,7 +241,7 @@ export class EffectsManager {
       s.z += s.vz * dt;
       s.vy -= dt * 12;
       if (d < this.dots.length) {
-        this.colors.set([1, 0.66, 0.22], d);
+        this.colors.set(s.electric ? [0.42, 0.92, 1] : [1, 0.66, 0.22], d);
         this.dots.set([s.x, s.y, s.z], d);
         d += 3;
       }

@@ -69,7 +69,7 @@ export class MotionView {
       course = s.arena.course,
       cam = view.camera.camera;
     let direct: number | undefined;
-    const next = course.order[course.gate];
+    const next = s.combat ? -1 : course.order[course.gate];
     for (const a of course.anchors) {
       const marker = this.icons[a.id],
         v = new T.Vector3().copy(a.point);

@@ -17,6 +17,16 @@ export class MetalObject {
     | 'RECOVERING'
     | 'SLEEPING' = 'IDLE';
   movingShot = false;
+  mode = -1;
+  airShot = false;
+  counter = false;
+  debris = false;
+  inherit(source: MetalObject) {
+    this.movingShot = source.movingShot;
+    this.airShot = source.airShot;
+    this.mode = source.mode;
+    this.counter = source.counter;
+  }
   snagTime = 0;
   power = 1;
   depth = 0;

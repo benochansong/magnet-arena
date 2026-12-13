@@ -263,3 +263,122 @@
     line-height: 20px;
   }
 }
+.briefing {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at top, #17383d, #071216 70%);
+  overflow: auto !important;
+}
+.briefing section {
+  width: min(680px, 94vw);
+  padding: 24px;
+}
+.briefing h1 {
+  font-size: 32px;
+  margin: 14px 0;
+}
+.briefing p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #b9ced0;
+}
+.briefing a,
+.battle #settings a {
+  color: var(--mint);
+  font-size: 13px;
+}
+.briefing select {
+  margin-left: 10px;
+  padding: 6px 12px;
+  background: #11242a;
+  border: 1px solid #42605e;
+  color: white;
+}
+#missions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+#missions button {
+  text-align: left;
+  padding: 15px;
+  white-space: normal;
+}
+#missions strong {
+  display: block;
+  color: #9bffe3;
+  font: 700 16px var(--mono);
+  margin-bottom: 5px;
+}
+#missions button:last-child {
+  grid-column: 1/-1;
+  border-color: #bd8953;
+}
+#missions button:last-child strong {
+  color: #ffcf85;
+}
+#battle-world,
+#hurt-border {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#battle-info,
+#rank,
+.bot-hp,
+.offscreen,
+.battle-pop,
+#hurt-border i {
+  position: absolute;
+  pointer-events: none;
+  font: 700 12px var(--mono);
+  text-shadow: 0 2px 3px #000;
+  white-space: nowrap;
+}
+#battle-info,
+#rank {
+  left: 50%;
+  transform: translateX(-50%);
+  top: 59px;
+}
+#rank {
+  top: 90px;
+  font-size: 21px;
+  color: #ffcf74;
+}
+.bot-hp {
+  transform: translate(-50%, -100%);
+  padding: 3px 5px;
+  background: #170e13cc;
+  color: #ffddd1;
+}
+.bot-hp::after {
+  content: '';
+  display: block;
+  height: 3px;
+  width: var(--hp);
+  background: #ff8158;
+}
+.offscreen {
+  color: #ff9564;
+}
+#hurt-border i {
+  left: 50%;
+  top: 50%;
+  color: #ff604c;
+  font-size: 22px;
+}
+.battle-pop {
+  transform: translate(-50%, -150%);
+  color: #ffe796;
+  font-size: 15px;
+}
+.battle #range-stats,
+.battle #circuit {
+  display: none;
+}
+.battle #settings .actions {
+  flex-wrap: wrap;
+}

@@ -18,11 +18,29 @@ export interface Cue {
     | 'denied'
     | 'ready'
     | 'step'
-    | 'run';
+    | 'run'
+    | 'spawn'
+    | 'charge'
+    | 'rush'
+    | 'bolt'
+    | 'shield'
+    | 'stomp'
+    | 'slam'
+    | 'drone'
+    | 'scout'
+    | 'wound'
+    | 'break'
+    | 'critical'
+    | 'destroy'
+    | 'combo'
+    | 'win'
+    | 'loss'
+    | 'warning';
   x: number;
   y: number;
   z: number;
   amount?: number;
+  label?: string;
   mass?: number;
   strength?: number;
 }
@@ -34,60 +52,65 @@ export class CollisionSystem {
   events: Cue[] = [];
   last = new Map<string, number>();
   stats = { last: 0, total: 0, peak: 0, hits: 0, chains: 0 };
+  metals = new Map<Body, MetalObject>();
+  targets = new Map<Body, Target>();
   constructor(arena: ArenaManager) {
-    const metals = new Map(arena.metals.map((m) => [m.body, m]));
-    const targets = new Map(arena.targets.map((t) => [t.body, t]));
-    for (const m of arena.metals)
-      m.body.addEventListener(
-        'collide',
-        (e: { body: Body; contact: ContactEquation }) => {
-          const speed = Math.abs(e.contact.getImpactVelocityAlongNormal());
-          if (speed < config.impactThreshold) return;
-          const target = targets.get(e.body),
-            other = metals.get(e.body);
-          if (other && m.id > other.id) return;
-          if (other) {
-            const active = [m, other]
-              .filter((x) => x.lastAttacker && x.creditUntil > this.time)
-              .sort((a, b) => a.depth - b.depth);
-            const source = active[0],
-              dest = source === m ? other : m;
-            if (
-              source &&
-              dest.magnetic &&
-              dest.slot < 0 &&
-              source.depth < 3 &&
-              (!dest.lastAttacker || dest.depth > source.depth + 1)
-            ) {
-              dest.depth = source.depth + 1;
-              dest.movingShot = source.movingShot;
-              dest.power = source.power;
-              dest.lastAttacker = 'player';
-              dest.creditUntil = source.creditUntil;
-              dest.safeUntil = this.time + config.recovery;
-              dest.state = 'IMPACTED';
-              dest.impactUntil = this.time + 0.09;
-              this.stats.chains++;
-            }
-          }
-          for (const item of other ? [m, other] : [m])
-            if (item.state === 'LAUNCHED') {
-              item.state = 'IMPACTED';
-              item.impactUntil = this.time + 0.09;
-            }
-          if (target && m.magnetic) this.hit(m, target, speed);
-          else if (this.events.length < 24) {
-            const p = m.body.position;
-            this.events.push({
-              type: 'impact',
-              x: p.x,
-              y: p.y,
-              z: p.z,
-              mass: m.mass,
-            });
+    for (const t of arena.targets) this.targets.set(t.body, t);
+    for (const m of arena.metals) this.register(m);
+  }
+  register(m: MetalObject) {
+    const { metals, targets } = this;
+    metals.set(m.body, m);
+    m.body.addEventListener(
+      'collide',
+      (e: { body: Body; contact: ContactEquation }) => {
+        const speed = Math.abs(e.contact.getImpactVelocityAlongNormal());
+        if (speed < config.impactThreshold) return;
+        const target = targets.get(e.body),
+          other = metals.get(e.body);
+        if (other && m.id > other.id) return;
+        if (other) {
+          const active = [m, other]
+            .filter((x) => x.lastAttacker && x.creditUntil > this.time)
+            .sort((a, b) => a.depth - b.depth);
+          const source = active[0],
+            dest = source === m ? other : m;
+          if (
+            source &&
+            dest.magnetic &&
+            dest.slot < 0 &&
+            source.depth < 3 &&
+            (!dest.lastAttacker || dest.depth > source.depth + 1)
+          ) {
+            dest.depth = source.depth + 1;
+            dest.inherit(source);
+            dest.power = source.power;
+            dest.lastAttacker = 'player';
+            dest.creditUntil = source.creditUntil;
+            dest.safeUntil = this.time + config.recovery;
+            dest.state = 'IMPACTED';
+            dest.impactUntil = this.time + 0.09;
+            this.stats.chains++;
           }
         }
-      );
+        for (const item of other ? [m, other] : [m])
+          if (item.state === 'LAUNCHED') {
+            item.state = 'IMPACTED';
+            item.impactUntil = this.time + 0.09;
+          }
+        if (target && m.magnetic) this.hit(m, target, speed);
+        else if (this.events.length < 24) {
+          const p = m.body.position;
+          this.events.push({
+            type: 'impact',
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            mass: m.mass,
+          });
+        }
+      }
+    );
   }
   hit(m: MetalObject, t: Target, speed: number) {
     const key = m.id + '-' + t.body.id;

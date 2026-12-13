@@ -18,7 +18,7 @@ export class ArenaManager {
   course = new Course();
   metals: MetalObject[] = [];
   targets: Target[] = [];
-  constructor(count = 48) {
+  constructor(count = 48, combat = false) {
     for (let i = 0; i < count; i++) {
       const index = i % catalog.length,
         row = Math.floor(i / catalog.length),
@@ -68,6 +68,7 @@ export class ArenaManager {
         )
       );
     }
+    if (combat) return;
     for (const t of targets) {
       const body = this.physics.block(t.x, 1, t.z, 1.9, 2, 1.15);
       body.type = Body.KINEMATIC;

@@ -8,7 +8,9 @@ import { AudioManager } from './AudioManager.ts';
 import { UIManager, el } from './UIManager.ts';
 import { config } from './GameConfig.ts';
 import { TrainingSession } from './TrainingSession.ts';
-export function startTraining() {
+import { CombatView } from './combat/CombatView.ts';
+import type { BattleOptions } from './combat/CombatManager.ts';
+export function startTraining(options?: BattleOptions) {
   const ui = new UIManager(),
     canvas = el<HTMLCanvasElement>('arena');
   let scene: SceneManager;
@@ -27,7 +29,8 @@ export function startTraining() {
     import.meta.env.DEV && new URLSearchParams(location.search).has('stress')
       ? 112
       : 48;
-  let session = new TrainingSession(count),
+  const battle = options ? new CombatView(scene) : undefined;
+  let session = new TrainingSession(count, options),
     paused = false,
     acc = 0,
     last = performance.now(),
@@ -39,10 +42,12 @@ export function startTraining() {
     ui.bind(session.arena);
     effects.reset();
     motion.bind(session);
+    if (session.combat) battle!.bind(session.combat);
     scene.camera.shake = 0;
   }
   bind();
   function pause() {
+    if (session.combat?.result) return;
     paused = !paused;
     input.clear();
     session.field.cancel();
@@ -67,7 +72,9 @@ export function startTraining() {
   };
   el('restart').onclick = () => {
     session.arena.physics.dispose();
-    session = new TrainingSession(count);
+    session = new TrainingSession(count, options);
+    el('resume').hidden = false;
+    el('settings').querySelector('h1')!.textContent = '일시정지';
     bind();
     scene.camera.update(0, 3, 1);
     pause();
@@ -86,6 +93,7 @@ export function startTraining() {
   const unlock = () => {
     void audio.unlock().catch(() => {});
   };
+  if (options) unlock();
   window.addEventListener('pointerdown', unlock, { once: true });
   window.addEventListener('keydown', unlock, { once: true });
   window.addEventListener('blur', () => {
@@ -107,15 +115,43 @@ export function startTraining() {
     const aim = scene.camera.aim(input.pointer, innerWidth, innerHeight);
     acc += dt;
     assist.pick(scene, session.arena, input.pointer);
+    const combat = session.combat;
+    if (combat && input.pointer) battle!.pick(combat);
     while (acc >= config.step) {
       session.step(input.sample(aim, assist.selected?.id));
       acc -= config.step;
+      if (combat?.result) {
+        paused = true;
+        input.clear();
+        acc = 0;
+        el('settings').hidden = false;
+        el('resume').hidden = true;
+        el('settings').querySelector('h1')!.textContent =
+          (combat.result === 'win' ? '전투 성공' : '전투 실패') +
+          ' · ' +
+          session.collisions.score +
+          '점';
+        el('restart').focus();
+        break;
+      }
+    }
+    if (combat && battle && battle.version !== combat.damage.debris.version) {
+      scene.bind(session.arena);
+      scene.batchMetals(session.arena);
+      assist.bind(session.arena, scene.scene);
+      battle.version = combat.damage.debris.version;
     }
     scene.sync(session.arena, p, session.time, field);
     motion.draw(session, scene, input);
     for (const e of session.collisions.events) {
-      ui.cue(e);
-      audio.play(e);
+      if (!combat || e.type !== 'hit') ui.cue(e);
+      battle?.cue(e, session.time);
+      if (
+        shake &&
+        (e.type === 'wound' || e.type === 'destroy' || e.type === 'critical')
+      )
+        scene.camera.shake = 0.15;
+      audio.play(e, p.body.position);
       if (shake && (e.type === 'land' || e.type === 'bump'))
         scene.camera.shake = e.type === 'land' ? 0.065 : 0.13;
       effects.cue(e);
@@ -144,6 +180,7 @@ export function startTraining() {
       fps,
       assist.selected
     );
+    if (combat) battle!.draw(combat, effects);
     scene.renderer.render(scene.scene, scene.camera.camera);
     requestAnimationFrame(frame);
   }
@@ -158,6 +195,7 @@ export function startTraining() {
         audio,
         assist,
         motion,
+        battle,
       },
     });
   canvas.focus();

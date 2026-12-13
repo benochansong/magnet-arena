@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
 export class CameraController {
   zoom = true;
+  wide = false;
   camera = new PerspectiveCamera(50, 1, 0.1, 140);
   focus = new Vector3(0, 0, 3);
   ray = new Raycaster();
@@ -22,7 +23,9 @@ export class CameraController {
           ? 55
           : 50
       : 50;
-    this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-7 * dt));
+    this.camera.fov +=
+      (fov + (this.wide && this.zoom ? 3 : 0) - this.camera.fov) *
+      (1 - Math.exp(-7 * dt));
     this.camera.updateProjectionMatrix();
     this.focus.lerp(
       new Vector3(

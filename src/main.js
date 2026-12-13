@@ -60,6 +60,7 @@ function paintState(){
   primary.hidden=state==='upgrade'||state==='unavailable';secondary.hidden=state!=='pause';
   $('sheet').dataset.state=state;
   $('training-link').hidden=state!=='menu';
+  $('battle-link').hidden=state!=='menu';
   set('record','최고 기록 '+best.toLocaleString('ko-KR')+'점');
   if(state==='combat')return;
   controls.clear();acc=0;

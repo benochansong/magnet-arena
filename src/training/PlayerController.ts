@@ -9,7 +9,7 @@ export interface Command {
   mz: number;
   pull: boolean;
   repel?: boolean;
-  aim: { x: number; z: number };
+  aim: { x: number; z: number; y?: number };
   right?: boolean;
   released?: boolean;
   cycle?: boolean;
@@ -58,6 +58,7 @@ export class PlayerController {
   refill = 0;
   remaining = 0;
   invulnerableFor = 0;
+  lastDodge = -10;
   footstep = 0;
   before = new Vec3();
   constructor() {
@@ -189,7 +190,8 @@ export class PlayerController {
       if (this.charges === config.dash.charges)
         this.refill = config.dash.refill;
       this.charges--;
-      this.invulnerableFor = 0.1;
+      this.invulnerableFor = Math.max(this.invulnerableFor, 0.1);
+      this.lastDodge = fx.time;
       this.remaining = config.dash.duration;
       this.state = 'REPEL_DASH';
       this.cue(fx, 'boost');

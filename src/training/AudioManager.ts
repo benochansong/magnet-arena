@@ -9,6 +9,23 @@ const tones: Partial<Record<Cue['type'], number>> = {
   denied: 164,
   step: 182,
   run: 226,
+  spawn: 385,
+  charge: 690,
+  rush: 100,
+  bolt: 870,
+  shield: 453,
+  stomp: 75,
+  slam: 57,
+  drone: 235,
+  scout: 164,
+  wound: 93,
+  break: 310,
+  critical: 1020,
+  destroy: 78,
+  combo: 930,
+  win: 540,
+  loss: 125,
+  warning: 435,
 };
 export class AudioManager {
   wind?: GainNode;
@@ -62,16 +79,16 @@ export class AudioManager {
     this.hum!.gain.setTargetAtTime(pull ? 0.09 + charge * 0.05 : 0, t, 0.06);
     this.field!.frequency.setTargetAtTime(110 + charge * 150, t, 0.07);
   }
-  play(e: Cue) {
+  play(e: Cue, listener?: { x: number; z: number }) {
     if (this.ctx?.state !== 'running') return;
     const c = this.ctx,
       t = c.currentTime;
     if (e.type === 'impact' && t - this.last < 0.08) return;
     if (e.type === 'impact') this.last = t;
+    if (t - (this.lastPlayed.get(e.type) ?? -1) < 0.075) return;
     const o = c.createOscillator(),
       g = c.createGain(),
       heavy = (e.mass ?? 1) > 24;
-    if (t - (this.lastPlayed.get(e.type) ?? -1) < 0.075) return;
     this.lastPlayed.set(e.type, t);
     const pitch =
       tones[e.type] ??
@@ -93,14 +110,22 @@ export class AudioManager {
       pitch * (e.type === 'tether' || e.type === 'jump' ? 1.8 : 0.24),
       t + duration
     );
-    g.gain.setValueAtTime(tones[e.type] ? 0.08 : 0.21, t);
+    const dx = e.x - (listener?.x ?? e.x),
+      dz = e.z - (listener?.z ?? e.z);
+    const pan = c.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, dx / 16));
+    g.gain.setValueAtTime(
+      (tones[e.type] ? 0.1 : 0.18) / (1 + Math.hypot(dx, dz) * 0.09),
+      t
+    );
     g.gain.exponentialRampToValueAtTime(0.001, t + duration);
-    o.connect(g).connect(this.master!);
+    o.connect(g).connect(pan).connect(this.master!);
     o.start();
     o.stop(t + duration);
     o.onended = () => {
       o.disconnect();
       g.disconnect();
+      pan.disconnect();
     };
   }
 }
